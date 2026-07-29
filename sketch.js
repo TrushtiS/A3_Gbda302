@@ -32,12 +32,18 @@ const ACTIVE_EFFECT_DURATION_MS = 15000; // 15 seconds
 
 let stars = [];
 let airPulses = [];
+let alienProjectiles = [];
+let airBubbles = [];
+let level2AirBubblesSpawned = 0;
 let lastAirDrain = 0;
 
 let blinkFramesLeft = 0;
 const BLINK_TOGGLE_EVERY = 4; // frames per on/off switch (higher = slower blink)
 const BLINK_TOGGLES = 4; // 4 toggles = 2 full blinks
 let hitCooldownFrames = 0;
+let cheatPanelVisible = false;
+let currentMission = 1;
+let level2IntroActive = false;
 
 // Game states: "start", "playing", "paused", "win", "lose"
 let gameState = "start";
@@ -68,7 +74,7 @@ const STATUS_PROMPT_MESSAGE = "Status Display?";
 const CHECKLIST_COMPLETE_MESSAGE =
   "Checklist complete. Clear to check thruster control?";
 const THRUSTER_CONTROL_MESSAGE =
-  "Press the UP arrow key to thrust up, and the DOWN arrow key to thrust down.";
+  "Press the W key to thrust up, and the S key to thrust down.";
 const THRUSTER_COMPLETE_MESSAGE =
   "Thruster check complete. A few final reminders, listen carefully, Astronaut.";
 const COLLISION_REMINDER_MESSAGE =
@@ -79,8 +85,39 @@ const OXYGEN_WARNING_MESSAGE =
   "Above all, reach the base before your oxygen runs out!";
 const FINAL_SIGNOFF_MESSAGE =
   "Good luck out there, Astronaut. Mission Control over and out.";
+const JUST_IN_TIME_MESSAGE = "Just in time, Astronaut!";
+const LEVEL2_WELCOME_MESSAGE = "Welcome to Jupiter, Astronaut!";
+const LEVEL3_WELCOME_MESSAGE =
+  "Great job, Astronaut! You've made it to Saturn.";
+const LEVEL3_CRYSTAL_MESSAGE =
+  "This is an incredibly crystal-dense planet, so navigate carefully.";
+const LEVEL3_BACKUP_THRUSTER_MESSAGE =
+  "In the event of primary thruster failure, use your backup thrusters.";
+const LEVEL3_BACKUP_CHECK_MESSAGE = "Clear to check backup thrusters?";
+const LEVEL3_TRACKPAD_MESSAGE =
+  "To thrust up, press down on the trackpad. To freefall, let go.";
+const LEVEL3_DEBRIS_SHIELD_MESSAGE =
+  "Finally, in case of falling crystal debris, deploy your defense shield.";
+const LEVEL3_GOOD_LUCK_MESSAGE = "Good luck, Astronaut!";
+const LEVEL3_THRUSTER_SWITCH_MESSAGE = "Switch to backup thrusters!";
+const LEVEL2_LIFE_MESSAGE =
+  "We've detected extraterrestrial life, but hostility is unknown.";
+const LEVEL2_SHIELD_MESSAGE = "Clear to check defence shield?";
+const LEVEL2_SHIELD_ACTIVATE_MESSAGE =
+  "Press and hold the D key to activate shield.";
+const LEVEL2_SHIELD_COMPLETE_MESSAGE =
+  "Defence shield check complete! Remember, this will only protect you against small projectiles.";
+const LEVEL2_AIR_POCKET_MESSAGE =
+  "Collect the pockets of air, they will replenish the oxygen you lose from hitting toxic clouds.";
+const LEVEL2_MISSION_START_MESSAGE =
+  "You are clear to start your missionl, Astronaut.";
+const TOUCHDOWN_WIN_DELAY_MS = 2000;
+const TOUCHDOWN_WIN_FADE_MS = 1000;
 let tutorialMessageStartMs = 0;
 let tutorialMessageStep = 1;
+let justInTimeMessageStartMs = 0;
+let touchdownWinFadeActive = false;
+let touchdownWinFadeStartMs = 0;
 let rocketBaseYDisplay = 300;
 let launchTransitionActive = false;
 let fadeInFromBlack = false;
@@ -99,6 +136,7 @@ let statusPromptStartMs = 0;
 let checklistCompletePromptActive = false;
 let checklistCompletePromptStartMs = 0;
 let thrusterControlPromptActive = false;
+let thrusterControlPromptStartMs = 0;
 let thrusterUpPressed = false;
 let thrusterDownPressed = false;
 let thrusterCompletePromptActive = false;
@@ -113,9 +151,17 @@ let finalSignoffPromptActive = false;
 let finalSignoffPromptStartMs = 0;
 let wasGameplayFrozenLastFrame = false;
 let frozenAstronautBaseY = 400;
+let level2IntroMessageStartMs = 0;
+let level2IntroStep = 1;
+let level2ShieldKeyPressed = false;
+let level3TrackpadPressed = false;
+let level3TrackpadReleased = false;
+let level3ThrusterSwitchStartMs = 0;
 
 //Sound
 let bgMusic;
+let bgMusicJupiter;
+let bgMusicSaturn;
 let hitSound;
 let boostUpSound;
 let mc1Sound;
@@ -136,9 +182,26 @@ let mc15Sound;
 let mc16Sound;
 let mc17Sound;
 let mc18Sound;
+let l2mc1Sound;
+let l2mc2Sound;
+let l2mc3Sound;
+let l2mc4Sound;
+let l2mc5Sound;
+let l2mc6Sound;
+let l2mc7Sound;
+let l3mc1Sound;
+let l3mc2Sound;
+let l3mc3Sound;
+let l3mc4Sound;
+let l3mc5Sound;
+let l3mc6Sound;
+let l3mc7Sound;
+let l3mc8Sound;
 let mcWarningSound;
+let bubblePickupSound;
 let playedLoseCue = false;
 let playedWinCue = false;
+let currentBgMusic = null;
 
 //Images
 // Image assets
@@ -176,8 +239,8 @@ let bgPlanets = [];
 //stardust
 let stardustParticles = [];
 let stardustTimer = 0;
-let stardustInterval = 300;
-// Values: null | "slow" | "spin"
+let stardustInterval = 170;
+// Values: null | "slow" | "spin" | "shieldFailure" | "thrusterFailure"
 let activeEffect = null;
 // Spin angle accumulates while the "spin" effect is active
 let spinAngle = 0;
@@ -185,10 +248,28 @@ let spinAngle = 0;
 const SPIN_RATE = 0.08;
 // Slow effect multiplier applied to astronautY movement
 const SLOW_MULT = 0.4;
+const SPAWN_CUTOFF_DISTANCE = 50;
+const NO_CLOUD_OR_STARDUST_DISTANCE = 150;
 // Obstacle Y positions (3 heights): ground, mid, high
 const OBS_HEIGHTS = [380, 235, 70];
 const OBSTACLE_ALPHA_HIT_THRESHOLD = 20;
 const BASE_REVEAL_DISTANCE = 150;
+const ALIEN_W = 28;
+const ALIEN_H = 28;
+const ALIEN_Y = 500 - ALIEN_H;
+const ALIEN_SPEED_MULT = 1.25;
+const ALIEN_THROW_MIN_FRAMES = 70;
+const ALIEN_THROW_MAX_FRAMES = 140;
+const ALIEN_ROCK_RADIUS = 7;
+const ALIEN_ROCK_SPEED = 6;
+const BORDER_CRYSTAL_DROP_CHANCE = 0.003;
+const CRYSTAL_SHARD_RADIUS = 6;
+const SHIELD_RADIUS = 65;
+const AIR_SUPPLY_STEP = 8;
+const LEVEL2_TOTAL_AIR_BUBBLES = 4;
+const LEVEL2_AIR_BUBBLE_TRIGGERS = [1200, 900, 600, 300];
+const AIR_BUBBLE_RADIUS = 14;
+const AIR_BUBBLE_SPEED_MULT = 0.9;
 
 // =====================
 // AUDIO ASSETS
@@ -196,6 +277,8 @@ const BASE_REVEAL_DISTANCE = 150;
 function preload() {
   //sound
   bgMusic = loadSound("assets/sounds/background_music.mp3");
+  bgMusicJupiter = loadSound("assets/sounds/background_music_Jupiter.mp3");
+  bgMusicSaturn = loadSound("assets/sounds/background_music_Saturn.mp3");
   hitSound = loadSound("assets/sounds/hit_obstacle_sound_effect.mp3");
   boostUpSound = loadSound("assets/sounds/boost_up_sound_effect.mp3");
   mc1Sound = loadSound("assets/sounds/MC1.mp3");
@@ -216,7 +299,23 @@ function preload() {
   mc16Sound = loadSound("assets/sounds/MC16.mp3");
   mc17Sound = loadSound("assets/sounds/MC17.mp3");
   mc18Sound = loadSound("assets/sounds/MC18.mp3");
+  l2mc1Sound = loadSound("assets/sounds/L2MC1.mp3");
+  l2mc2Sound = loadSound("assets/sounds/L2MC2.mp3");
+  l2mc3Sound = loadSound("assets/sounds/L2MC3.mp3");
+  l2mc4Sound = loadSound("assets/sounds/L2MC4.mp3");
+  l2mc5Sound = loadSound("assets/sounds/L2MC5.mp3");
+  l2mc6Sound = loadSound("assets/sounds/L2MC6.mp3");
+  l2mc7Sound = loadSound("assets/sounds/L2MC7.mp3");
+  l3mc1Sound = loadSound("assets/sounds/L3MC1.mp3");
+  l3mc2Sound = loadSound("assets/sounds/L3MC2.mp3");
+  l3mc3Sound = loadSound("assets/sounds/L3MC3.mp3");
+  l3mc4Sound = loadSound("assets/sounds/L3MC4.mp3");
+  l3mc5Sound = loadSound("assets/sounds/L3MC5.mp3");
+  l3mc6Sound = loadSound("assets/sounds/L3MC6.mp3");
+  l3mc7Sound = loadSound("assets/sounds/L3MC7.mp3");
+  l3mc8Sound = loadSound("assets/sounds/L3MC8.mp3");
   mcWarningSound = loadSound("assets/sounds/MCwarning.mp3");
+  bubblePickupSound = loadSound("assets/sounds/sound_effect_bubble.mp3");
 
   //images
   imgDefaultPose = loadImage("assets/image/defaultpose.png");
@@ -427,6 +526,161 @@ function sfxMC18() {
   mc18Sound.play();
 }
 
+function sfxL2MC1() {
+  if (!l2mc1Sound) return;
+
+  if (l2mc1Sound.isPlaying()) {
+    l2mc1Sound.stop();
+  }
+  l2mc1Sound.play();
+}
+
+function sfxL2MC2() {
+  if (!l2mc2Sound) return;
+
+  if (l2mc2Sound.isPlaying()) {
+    l2mc2Sound.stop();
+  }
+  l2mc2Sound.play();
+}
+
+function sfxL2MC3() {
+  if (!l2mc3Sound) return;
+
+  if (l2mc3Sound.isPlaying()) {
+    l2mc3Sound.stop();
+  }
+  l2mc3Sound.play();
+}
+
+function sfxL2MC4() {
+  if (!l2mc4Sound) return;
+
+  if (l2mc4Sound.isPlaying()) {
+    l2mc4Sound.stop();
+  }
+  l2mc4Sound.play();
+}
+
+function sfxL2MC5() {
+  if (!l2mc5Sound) return;
+
+  if (l2mc5Sound.isPlaying()) {
+    l2mc5Sound.stop();
+  }
+  l2mc5Sound.play();
+}
+
+function sfxL2MC6() {
+  if (!l2mc6Sound) return;
+
+  if (l2mc6Sound.isPlaying()) {
+    l2mc6Sound.stop();
+  }
+  l2mc6Sound.play();
+}
+
+function sfxL2MC7() {
+  if (!l2mc7Sound) return;
+
+  if (l2mc7Sound.isPlaying()) {
+    l2mc7Sound.stop();
+  }
+  l2mc7Sound.play();
+}
+
+function sfxL3MC1() {
+  if (!l3mc1Sound) return;
+
+  if (l3mc1Sound.isPlaying()) {
+    l3mc1Sound.stop();
+  }
+  l3mc1Sound.play();
+}
+
+function sfxL3MC2() {
+  if (!l3mc2Sound) return;
+
+  if (l3mc2Sound.isPlaying()) {
+    l3mc2Sound.stop();
+  }
+  l3mc2Sound.play();
+}
+
+function sfxL3MC3() {
+  if (!l3mc3Sound) return;
+
+  if (l3mc3Sound.isPlaying()) {
+    l3mc3Sound.stop();
+  }
+  l3mc3Sound.play();
+}
+
+function sfxL3MC4() {
+  if (!l3mc4Sound) return;
+
+  if (l3mc4Sound.isPlaying()) {
+    l3mc4Sound.stop();
+  }
+  l3mc4Sound.play();
+}
+
+function sfxL3MC5() {
+  if (!l3mc5Sound) return;
+
+  if (l3mc5Sound.isPlaying()) {
+    l3mc5Sound.stop();
+  }
+  l3mc5Sound.play();
+}
+
+function sfxL3MC6() {
+  if (!l3mc6Sound) return;
+
+  if (l3mc6Sound.isPlaying()) {
+    l3mc6Sound.stop();
+  }
+  l3mc6Sound.play();
+}
+
+function sfxL3MC7() {
+  if (!l3mc7Sound) return;
+
+  if (l3mc7Sound.isPlaying()) {
+    l3mc7Sound.stop();
+  }
+  l3mc7Sound.play();
+}
+
+function sfxL3MC8() {
+  if (!l3mc8Sound) return;
+
+  if (l3mc8Sound.isPlaying()) {
+    l3mc8Sound.stop();
+  }
+  l3mc8Sound.play();
+}
+
+function level3TrackpadControlsReady() {
+  return (
+    level2IntroActive &&
+    currentMission === 3 &&
+    gameState === "playing" &&
+    level2IntroStep === 5 &&
+    (!l3mc5Sound || !l3mc5Sound.isPlaying())
+  );
+}
+
+function level3TrackpadCheckReady() {
+  return (
+    level2IntroActive &&
+    currentMission === 3 &&
+    gameState === "playing" &&
+    ((level2IntroStep === 5 && (!l3mc5Sound || !l3mc5Sound.isPlaying())) ||
+      (level2IntroStep === 6 && (!l3mc6Sound || !l3mc6Sound.isPlaying())))
+  );
+}
+
 function sfxMCWarning() {
   if (!mcWarningSound) return;
 
@@ -436,38 +690,78 @@ function sfxMCWarning() {
   mcWarningSound.play();
 }
 
+function sfxBubblePickup() {
+  if (!bubblePickupSound) return;
+
+  if (bubblePickupSound.isPlaying()) {
+    bubblePickupSound.stop();
+  }
+  bubblePickupSound.setVolume(0.2);
+  bubblePickupSound.play();
+}
+
 // Stops background music and resets it to the beginning
 function stopMusic() {
-  if (bgMusic && bgMusic.isPlaying()) {
+  if (bgMusic && (bgMusic.isPlaying() || bgMusic.isPaused())) {
     bgMusic.stop();
   }
+  if (
+    bgMusicJupiter &&
+    (bgMusicJupiter.isPlaying() || bgMusicJupiter.isPaused())
+  ) {
+    bgMusicJupiter.stop();
+  }
+  if (
+    bgMusicSaturn &&
+    (bgMusicSaturn.isPlaying() || bgMusicSaturn.isPaused())
+  ) {
+    bgMusicSaturn.stop();
+  }
+  currentBgMusic = null;
 }
 
 function pauseMusic() {
-  if (bgMusic && bgMusic.isPlaying()) {
-    bgMusic.pause();
+  if (currentBgMusic && currentBgMusic.isPlaying()) {
+    currentBgMusic.pause();
   }
 }
 
 function resumeMusic() {
-  if (!bgMusic) return;
+  if (!currentBgMusic) return;
 
-  if (bgMusic.isPaused()) {
-    bgMusic.play();
+  if (currentBgMusic.isPaused()) {
+    currentBgMusic.play();
     return;
   }
 
-  if (!bgMusic.isPlaying()) {
-    bgMusic.setVolume(0.4);
-    bgMusic.loop();
+  if (!currentBgMusic.isPlaying()) {
+    currentBgMusic.setVolume(0.4);
+    currentBgMusic.loop();
   }
 }
 
+function playBackgroundTrack(track, restartFromStart = false) {
+  if (!track) return;
+
+  if (
+    !restartFromStart &&
+    currentBgMusic === track &&
+    (track.isPlaying() || track.isPaused())
+  ) {
+    if (track.isPaused()) {
+      track.play();
+    }
+    return;
+  }
+
+  stopMusic();
+  currentBgMusic = track;
+  currentBgMusic.setVolume(0.4);
+  currentBgMusic.loop();
+}
+
 function restartMusic() {
-  if (!bgMusic) return;
-  bgMusic.stop();
-  bgMusic.setVolume(0.4);
-  bgMusic.loop();
+  playBackgroundTrack(bgMusic);
 }
 
 // =====================
@@ -487,10 +781,7 @@ function setup() {
     stars.push({ x: random(width), y: random(height) });
   }
 
-  if (!bgMusic.isPlaying()) {
-    bgMusic.setVolume(0.4);
-    bgMusic.loop();
-  }
+  playBackgroundTrack(bgMusic);
 
   spawnObstacle();
 }
@@ -547,6 +838,26 @@ function obstacleHitAstronaut(o) {
 
   if (left >= right || top >= bottom) return false;
 
+  if (o.type === "alien" || o.type === "spike" || o.type === "borderSpike") {
+    return true;
+  }
+
+  if (o.type === "cloud") {
+    for (let lobe of o.lobes) {
+      let cx = o.x + lobe.cx;
+      let cy = o.y + lobe.cy;
+      let closestX = constrain(cx, ax1, ax2);
+      let closestY = constrain(cy, ay1, ay2);
+      let dx = cx - closestX;
+      let dy = cy - closestY;
+
+      if (dx * dx + dy * dy <= lobe.r * lobe.r) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   // Narrow phase: sample only the overlap region and require opaque obstacle pixels.
   let sampleStep = 2;
   let startX = floor(left);
@@ -563,6 +874,149 @@ function obstacleHitAstronaut(o) {
   }
 
   return false;
+}
+
+function isShieldActive() {
+  return (
+    currentMission >= 2 && keyIsDown(68) && activeEffect !== "shieldFailure"
+  );
+}
+
+function spawnAlienProjectile(alien) {
+  if (!alien) return;
+
+  const sx = alien.x + alien.w * 0.2;
+  const sy = alien.y + alien.h * 0.35;
+  const tx = astronautX + 25;
+  const ty = astronautY + 40;
+  let dx = tx - sx;
+  let dy = ty - sy;
+  let mag = sqrt(dx * dx + dy * dy);
+  if (mag === 0) mag = 1;
+
+  alienProjectiles.push({
+    x: sx,
+    y: sy,
+    vx: (dx / mag) * ALIEN_ROCK_SPEED,
+    vy: (dy / mag) * ALIEN_ROCK_SPEED,
+    r: ALIEN_ROCK_RADIUS,
+    deflected: false,
+  });
+}
+
+function spawnBorderCrystalShard(borderSpike) {
+  if (!borderSpike || borderSpike.type !== "borderSpike") return;
+
+  const sx = random(borderSpike.x + 8, borderSpike.x + borderSpike.w - 8);
+  const sy = borderSpike.y + borderSpike.h * 0.55;
+
+  alienProjectiles.push({
+    x: sx,
+    y: sy,
+    vx: random(-0.8, 0.6),
+    vy: random(3.6, 5.2),
+    r: CRYSTAL_SHARD_RADIUS,
+    deflected: false,
+    kind: "crystalShard",
+  });
+}
+
+function drawAlienProjectiles() {
+  const astronautCenterX = astronautX + 25;
+  const astronautCenterY = astronautY + 40;
+
+  for (let i = alienProjectiles.length - 1; i >= 0; i--) {
+    let p = alienProjectiles[i];
+
+    noStroke();
+    if (p.kind === "crystalShard") {
+      fill(p.deflected ? 170 : color(166, 118, 230));
+      push();
+      translate(p.x, p.y);
+      rotate(atan2(p.vy, p.vx) + HALF_PI);
+      triangle(-p.r * 0.9, -p.r * 0.55, p.r * 0.9, -p.r * 0.55, 0, p.r * 1.1);
+      pop();
+    } else {
+      fill(p.deflected ? 170 : 120);
+      circle(p.x, p.y, p.r * 2);
+    }
+
+    if (!gameplayFrozen) {
+      p.x += p.vx;
+      p.y += p.vy;
+
+      if (!p.deflected && isShieldActive()) {
+        const dx = p.x - astronautCenterX;
+        const dy = p.y - astronautCenterY;
+        const shieldHitDist = SHIELD_RADIUS + p.r;
+        if (dx * dx + dy * dy <= shieldHitDist * shieldHitDist) {
+          p.deflected = true;
+          p.vx = abs(p.vx) + 0.8;
+          p.vy *= -0.35;
+        }
+      }
+
+      if (!p.deflected) {
+        const closestX = constrain(p.x, astronautX, astronautX + 50);
+        const closestY = constrain(p.y, astronautY, astronautY + 80);
+        const hitDx = p.x - closestX;
+        const hitDy = p.y - closestY;
+        if (hitDx * hitDx + hitDy * hitDy <= p.r * p.r) {
+          airSupply -= AIR_SUPPLY_STEP;
+          sfxHit();
+          blinkFramesLeft = BLINK_TOGGLES * BLINK_TOGGLE_EVERY;
+          hitCooldownFrames = 20;
+          alienProjectiles.splice(i, 1);
+          continue;
+        }
+      }
+
+      if (p.x < -50 || p.x > width + 50 || p.y < -50 || p.y > height + 50) {
+        alienProjectiles.splice(i, 1);
+      }
+    }
+  }
+}
+
+function spawnAirBubble() {
+  airBubbles.push({
+    x: width + 30,
+    y: random(70, 430),
+    r: AIR_BUBBLE_RADIUS,
+  });
+}
+
+function drawAirBubbles() {
+  for (let i = airBubbles.length - 1; i >= 0; i--) {
+    const b = airBubbles[i];
+
+    noStroke();
+    fill(120, 220, 255, 80);
+    circle(b.x, b.y, b.r * 2.4);
+    fill(170, 240, 255, 220);
+    circle(b.x, b.y, b.r * 2);
+    fill(255, 255, 255, 180);
+    circle(b.x - b.r * 0.28, b.y - b.r * 0.28, b.r * 0.5);
+
+    if (!gameplayFrozen) {
+      b.x -= gameSpeed * AIR_BUBBLE_SPEED_MULT;
+
+      const closestX = constrain(b.x, astronautX, astronautX + 50);
+      const closestY = constrain(b.y, astronautY, astronautY + 80);
+      const dx = b.x - closestX;
+      const dy = b.y - closestY;
+      if (dx * dx + dy * dy <= b.r * b.r) {
+        airSupply = min(100, airSupply + AIR_SUPPLY_STEP);
+        sfxBubblePickup();
+        airBubbles.splice(i, 1);
+        continue;
+      }
+
+      if (b.x < -40) {
+        airBubbles.splice(i, 1);
+      }
+    }
+  }
 }
 
 // =====================
@@ -593,6 +1047,105 @@ function spawnObstacle(xOffset = 0) {
     h = w / aspect;
   }
 
+  if (currentMission === 2) {
+    if (random() < 0.35) {
+      obstacles.push({
+        x: width + 20 + xOffset,
+        y: ALIEN_Y,
+        w: ALIEN_W,
+        h: ALIEN_H,
+        type: "alien",
+        hasThrown: false,
+        nextThrowAt:
+          frameCount +
+          floor(random(ALIEN_THROW_MIN_FRAMES, ALIEN_THROW_MAX_FRAMES)),
+        hasHitAstronaut: false,
+      });
+      return;
+    }
+
+    obstacles.push({
+      x: width + 20 + xOffset,
+      y: yPos,
+      w,
+      h,
+      type: "cloud",
+      lobes: [
+        { cx: w * 0.24, cy: h * 0.48, r: h * 0.24 },
+        { cx: w * 0.43, cy: h * 0.34, r: h * 0.28 },
+        { cx: w * 0.63, cy: h * 0.32, r: h * 0.26 },
+        { cx: w * 0.81, cy: h * 0.46, r: h * 0.22 },
+      ],
+      hasHitAstronaut: false,
+    });
+    return;
+  }
+
+  if (currentMission === 3) {
+    if (random() < 0.58) {
+      const edge = random() < 0.5 ? "top" : "bottom";
+      const clusterCount = floor(random(3, 7));
+      const borderGapMin = 14;
+      const groundTopY = 500;
+      let clusterX = width + 20 + xOffset;
+
+      for (let i = 0; i < clusterCount; i++) {
+        const borderW = random(52, 108);
+        const borderH = random(26, 86);
+        let spawnX = clusterX;
+
+        // Keep border crystals from overlapping each other.
+        for (let existing of obstacles) {
+          if (existing.type !== "borderSpike" || existing.edge !== edge)
+            continue;
+
+          const overlapsX =
+            spawnX < existing.x + existing.w + borderGapMin &&
+            spawnX + borderW + borderGapMin > existing.x;
+          if (overlapsX) {
+            spawnX = existing.x + existing.w + borderGapMin;
+          }
+        }
+
+        obstacles.push({
+          x: spawnX,
+          y: edge === "top" ? 0 : groundTopY - borderH,
+          w: borderW,
+          h: borderH,
+          type: "borderSpike",
+          edge,
+          hasHitAstronaut: false,
+        });
+
+        clusterX = spawnX + borderW + random(12, 34);
+      }
+      return;
+    }
+
+    const spikeBaseX = width + 20 + xOffset;
+    const spikeClusterCount = random() < 0.72 ? 2 : 3;
+
+    let spikeX = spikeBaseX;
+    for (let i = 0; i < spikeClusterCount; i++) {
+      const spikeW = random(30, 48);
+      const spikeH = random(36, 64);
+      const middleThirdTop = height / 3;
+      const middleThirdBottom = (height * 2) / 3;
+
+      obstacles.push({
+        x: spikeX,
+        y: random(middleThirdTop, middleThirdBottom - spikeH),
+        w: spikeW,
+        h: spikeH,
+        type: "spike",
+        hasHitAstronaut: false,
+      });
+
+      spikeX += random(52, 88);
+    }
+    return;
+  }
+
   obstacles.push({
     x: width + 20 + xOffset,
     y: yPos,
@@ -621,11 +1174,25 @@ function removeRightmostObstacles(count) {
 function draw() {
   if (gameState === "start") {
     drawStartScreen();
+    if (cheatPanelVisible) drawCheatPanel();
     return;
   }
 
   if (gameState === "paused") {
     drawPausedScreen();
+    if (cheatPanelVisible) drawCheatPanel();
+    return;
+  }
+
+  if (gameState === "win") {
+    drawWinScreen();
+    if (cheatPanelVisible) drawCheatPanel();
+    return;
+  }
+
+  if (gameState === "lose") {
+    drawLoseScreen();
+    if (cheatPanelVisible) drawCheatPanel();
     return;
   }
 
@@ -637,6 +1204,8 @@ function draw() {
   updateAstronaut();
   drawAirPulses();
   drawObstacles();
+  drawAlienProjectiles();
+  drawAirBubbles();
 
   // Keep the suit leak visual active even while gameplay is frozen.
   if (millis() - lastAirDrain > 1000) {
@@ -652,9 +1221,30 @@ function draw() {
     distance -= DISTANCE_DRAIN_PER_SECOND * (deltaTime / 1000);
     distance = max(0, distance);
 
+    // Once close to base, remove world hazards/pickups and stop showing new ones.
+    if (distance <= NO_CLOUD_OR_STARDUST_DISTANCE) {
+      obstacles = [];
+      alienProjectiles = [];
+      stardustParticles = [];
+      airBubbles = [];
+    }
+
     if (!removedFinalTwoObstacles && distance <= BASE_REVEAL_DISTANCE) {
       removeRightmostObstacles(2);
       removedFinalTwoObstacles = true;
+    }
+
+    if (
+      currentMission >= 2 &&
+      distance > NO_CLOUD_OR_STARDUST_DISTANCE &&
+      level2AirBubblesSpawned < LEVEL2_TOTAL_AIR_BUBBLES
+    ) {
+      const triggerDistance =
+        LEVEL2_AIR_BUBBLE_TRIGGERS[level2AirBubblesSpawned];
+      if (distance <= triggerDistance) {
+        spawnAirBubble();
+        level2AirBubblesSpawned++;
+      }
     }
 
     // Add one extra obstacle to each spawn wave every 400m traveled.
@@ -666,7 +1256,12 @@ function draw() {
 
     // Spawn obstacles on a timer
     obstacleTimer++;
-    if (obstacleTimer >= obstacleInterval && distance > BASE_REVEAL_DISTANCE) {
+    if (
+      obstacleTimer >= obstacleInterval &&
+      distance > NO_CLOUD_OR_STARDUST_DISTANCE &&
+      distance > BASE_REVEAL_DISTANCE &&
+      distance > SPAWN_CUTOFF_DISTANCE
+    ) {
       for (let i = 0; i < obstaclesPerWave; i++) {
         spawnObstacle(i * 120);
       }
@@ -676,11 +1271,15 @@ function draw() {
     }
 
     stardustTimer++;
-    if (stardustTimer >= stardustInterval) {
+    if (
+      stardustTimer >= stardustInterval &&
+      distance > NO_CLOUD_OR_STARDUST_DISTANCE
+    ) {
       spawnStardust();
       stardustTimer = 0;
-      // Vary the interval a little so it feels organic (4–6 seconds at 60fps)
-      stardustInterval = floor(random(200, 300));
+      // Vary the interval so it feels organic while spawning more frequently.
+      stardustInterval =
+        currentMission === 3 ? floor(random(95, 160)) : floor(random(120, 190));
     }
   }
 
@@ -688,6 +1287,240 @@ function draw() {
   distanceBarDisplay = lerp(distanceBarDisplay, targetProgressPct, 0.08);
 
   drawUI();
+
+  if (level2IntroActive && currentMission === 3 && gameState === "playing") {
+    const level3IntroMessage =
+      level2IntroStep === 1
+        ? LEVEL3_WELCOME_MESSAGE
+        : level2IntroStep === 2
+          ? LEVEL3_CRYSTAL_MESSAGE
+          : level2IntroStep === 3
+            ? LEVEL3_BACKUP_THRUSTER_MESSAGE
+            : level2IntroStep === 4
+              ? LEVEL3_BACKUP_CHECK_MESSAGE
+              : level2IntroStep === 5
+                ? LEVEL3_TRACKPAD_MESSAGE
+                : level2IntroStep === 6
+                  ? LEVEL3_DEBRIS_SHIELD_MESSAGE
+                  : LEVEL3_GOOD_LUCK_MESSAGE;
+    const elapsedMs = millis() - level2IntroMessageStartMs;
+    let charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
+    charsVisible = constrain(charsVisible, 0, level3IntroMessage.length);
+
+    fill(230);
+    textAlign(CENTER, CENTER);
+    textSize(22);
+    text(level3IntroMessage.substring(0, charsVisible), width / 2, height / 2);
+
+    if (
+      charsVisible >= level3IntroMessage.length &&
+      (level2IntroStep !== 5 ||
+        (level3TrackpadCheckReady() && level3TrackpadReleased))
+    ) {
+      textSize(20);
+      const level3CopyButtonLabel =
+        level2IntroStep === 1
+          ? "Copy!"
+          : level2IntroStep === 4
+            ? "Clear!"
+            : level2IntroStep === 5
+              ? "Check!"
+              : level2IntroStep === 7
+                ? "Start mission"
+                : "Copy";
+      const level3CopyButtonW = textWidth(level3CopyButtonLabel) + 40;
+      const level3CopyButtonH = 42;
+      const level3CopyButtonX = width / 2 - level3CopyButtonW / 2;
+      const level3CopyButtonY = height / 2 + 28;
+
+      if (level2IntroStep === 7) {
+        fill(60, 180, 100);
+      } else {
+        fill(80, 140, 230);
+      }
+      noStroke();
+      rect(
+        level3CopyButtonX,
+        level3CopyButtonY,
+        level3CopyButtonW,
+        level3CopyButtonH,
+        10,
+      );
+
+      if (
+        mouseX > level3CopyButtonX &&
+        mouseX < level3CopyButtonX + level3CopyButtonW &&
+        mouseY > level3CopyButtonY &&
+        mouseY < level3CopyButtonY + level3CopyButtonH
+      ) {
+        fill(255, 255, 255, 35);
+        rect(
+          level3CopyButtonX,
+          level3CopyButtonY,
+          level3CopyButtonW,
+          level3CopyButtonH,
+          10,
+        );
+      }
+
+      fill(255);
+      textAlign(CENTER, CENTER);
+      text(
+        level3CopyButtonLabel,
+        level3CopyButtonX + level3CopyButtonW / 2,
+        level3CopyButtonY + level3CopyButtonH / 2,
+      );
+    }
+  }
+
+  if (level2IntroActive && currentMission === 2 && gameState === "playing") {
+    const level2IntroMessage =
+      level2IntroStep === 1
+        ? LEVEL2_WELCOME_MESSAGE
+        : level2IntroStep === 2
+          ? LEVEL2_LIFE_MESSAGE
+          : level2IntroStep === 3
+            ? LEVEL2_SHIELD_MESSAGE
+            : level2IntroStep === 4
+              ? LEVEL2_SHIELD_ACTIVATE_MESSAGE
+              : level2IntroStep === 5
+                ? LEVEL2_SHIELD_COMPLETE_MESSAGE
+                : level2IntroStep === 6
+                  ? LEVEL2_AIR_POCKET_MESSAGE
+                  : LEVEL2_MISSION_START_MESSAGE;
+    const elapsedMs = millis() - level2IntroMessageStartMs;
+    let charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
+    charsVisible = constrain(charsVisible, 0, level2IntroMessage.length);
+
+    fill(230);
+    textAlign(CENTER, CENTER);
+    textSize(22);
+    text(level2IntroMessage.substring(0, charsVisible), width / 2, height / 2);
+
+    if (level2IntroStep === 4 && keyIsDown(68)) {
+      level2ShieldKeyPressed = true;
+    }
+
+    if (charsVisible >= level2IntroMessage.length) {
+      if (level2IntroStep === 4 && !level2ShieldKeyPressed) {
+        return;
+      }
+
+      textSize(20);
+      const level2CheckButtonLabel =
+        level2IntroStep === 1
+          ? "Copy!"
+          : level2IntroStep === 2
+            ? "Copy"
+            : level2IntroStep === 3
+              ? "Clear!"
+              : level2IntroStep === 4
+                ? "Check!"
+                : level2IntroStep === 5
+                  ? "Copy"
+                  : level2IntroStep === 6
+                    ? "Copy"
+                    : "Start mission";
+      const level2CheckButtonW = textWidth(level2CheckButtonLabel) + 40;
+      const level2CheckButtonH = 42;
+      const level2CheckButtonX = width / 2 - level2CheckButtonW / 2;
+      const level2CheckButtonY = height / 2 + 28;
+
+      if (level2IntroStep === 7) {
+        fill(60, 180, 100);
+      } else {
+        fill(80, 140, 230);
+      }
+      noStroke();
+      rect(
+        level2CheckButtonX,
+        level2CheckButtonY,
+        level2CheckButtonW,
+        level2CheckButtonH,
+        10,
+      );
+
+      if (
+        mouseX > level2CheckButtonX &&
+        mouseX < level2CheckButtonX + level2CheckButtonW &&
+        mouseY > level2CheckButtonY &&
+        mouseY < level2CheckButtonY + level2CheckButtonH
+      ) {
+        fill(255, 255, 255, 35);
+        rect(
+          level2CheckButtonX,
+          level2CheckButtonY,
+          level2CheckButtonW,
+          level2CheckButtonH,
+          10,
+        );
+      }
+
+      fill(255);
+      textAlign(CENTER, CENTER);
+      text(
+        level2CheckButtonLabel,
+        level2CheckButtonX + level2CheckButtonW / 2,
+        level2CheckButtonY + level2CheckButtonH / 2,
+      );
+    }
+  }
+
+  const touchdownFrozen =
+    gameState === "playing" &&
+    gameplayFrozen &&
+    distance <= 0 &&
+    baseRevealStarted &&
+    baseRevealX !== null;
+
+  if (touchdownFrozen) {
+    if (justInTimeMessageStartMs === 0) {
+      justInTimeMessageStartMs = millis();
+    }
+
+    const touchdownMessage = JUST_IN_TIME_MESSAGE;
+
+    const elapsedMs = millis() - justInTimeMessageStartMs;
+    let charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
+    charsVisible = constrain(charsVisible, 0, touchdownMessage.length);
+
+    fill(230);
+    textAlign(CENTER, CENTER);
+    textSize(24);
+    text(touchdownMessage.substring(0, charsVisible), width / 2, height / 2);
+
+    if (
+      !touchdownWinFadeActive &&
+      millis() - justInTimeMessageStartMs >= TOUCHDOWN_WIN_DELAY_MS
+    ) {
+      touchdownWinFadeActive = true;
+      touchdownWinFadeStartMs = millis();
+    }
+
+    if (touchdownWinFadeActive) {
+      const fadePct = constrain(
+        (millis() - touchdownWinFadeStartMs) / TOUCHDOWN_WIN_FADE_MS,
+        0,
+        1,
+      );
+      noStroke();
+      fill(0, 0, 0, 255 * fadePct);
+      rect(0, 0, width, height);
+
+      if (fadePct >= 1) {
+        gameState = "win";
+        gameplayFrozen = false;
+        justInTimeMessageStartMs = 0;
+        touchdownWinFadeActive = false;
+        touchdownWinFadeStartMs = 0;
+        return;
+      }
+    }
+  } else {
+    justInTimeMessageStartMs = 0;
+    touchdownWinFadeActive = false;
+    touchdownWinFadeStartMs = 0;
+  }
 
   if (millis() < lowAirWarningTextUntilMs) {
     const warningMessage = "Warning! Air level low!";
@@ -699,6 +1532,33 @@ function draw() {
     textAlign(CENTER, CENTER);
     textSize(24);
     text(warningMessage.substring(0, charsVisible), width / 2, height / 2);
+  }
+
+  if (level3ThrusterSwitchStartMs > 0) {
+    const elapsedMs = millis() - level3ThrusterSwitchStartMs;
+    const typeDurationMs =
+      LEVEL3_THRUSTER_SWITCH_MESSAGE.length * TUTORIAL_TYPE_MS_PER_CHAR;
+    const totalDisplayMs = typeDurationMs + 1000;
+
+    if (elapsedMs <= totalDisplayMs) {
+      let charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
+      charsVisible = constrain(
+        charsVisible,
+        0,
+        LEVEL3_THRUSTER_SWITCH_MESSAGE.length,
+      );
+
+      fill(230);
+      textAlign(CENTER, CENTER);
+      textSize(22);
+      text(
+        LEVEL3_THRUSTER_SWITCH_MESSAGE.substring(0, charsVisible),
+        width / 2,
+        height / 2,
+      );
+    } else {
+      level3ThrusterSwitchStartMs = 0;
+    }
   }
 
   if (gameplayFrozen && airSupplyPromptActive) {
@@ -939,12 +1799,24 @@ function draw() {
   }
 
   if (gameplayFrozen && thrusterControlPromptActive) {
+    const elapsedMs = millis() - thrusterControlPromptStartMs;
+    let charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
+    charsVisible = constrain(charsVisible, 0, THRUSTER_CONTROL_MESSAGE.length);
+
     fill(230);
     textAlign(CENTER, CENTER);
     textSize(20);
-    text(THRUSTER_CONTROL_MESSAGE, width / 2, height / 2);
+    text(
+      THRUSTER_CONTROL_MESSAGE.substring(0, charsVisible),
+      width / 2,
+      height / 2,
+    );
 
-    if (thrusterUpPressed && thrusterDownPressed) {
+    if (
+      charsVisible >= THRUSTER_CONTROL_MESSAGE.length &&
+      thrusterUpPressed &&
+      thrusterDownPressed
+    ) {
       textSize(20);
       const thrusterCheckButtonLabel = "Check!";
       const thrusterCheckButtonW = textWidth(thrusterCheckButtonLabel) + 40;
@@ -1302,6 +2174,10 @@ function draw() {
     drawPostLandingBriefingOverlay();
   }
 
+  if (cheatPanelVisible) {
+    drawCheatPanel();
+  }
+
   if (!gameplayFrozen && airSupply <= 0) {
     gameState = "lose";
     stopMusic();
@@ -1310,19 +2186,24 @@ function draw() {
       playedLoseCue = true;
     }
     drawLoseScreen();
+    if (cheatPanelVisible) drawCheatPanel();
     noLoop();
     return;
   }
 
   if (!gameplayFrozen && distance <= 0) {
-    gameState = "win";
-    stopMusic();
+    gameplayFrozen = true;
+    distance = 0;
+    baseRevealX = width / 2;
+    baseRevealStarted = true;
+    justInTimeMessageStartMs = millis();
+    touchdownWinFadeActive = false;
+    touchdownWinFadeStartMs = 0;
     if (!playedWinCue) {
       sfxMC18();
       playedWinCue = true;
     }
-    drawWinScreen();
-    noLoop();
+    lastAirDrain = millis();
     return;
   }
 }
@@ -1342,8 +2223,16 @@ function updateAstronaut() {
   }
 
   if (!gameplayFrozen) {
-    if (keyIsDown(UP_ARROW)) astronautY -= effectiveSpeed;
-    if (keyIsDown(DOWN_ARROW)) astronautY += effectiveSpeed;
+    if (activeEffect === "thrusterFailure") {
+      if (mouseIsPressed) {
+        astronautY -= effectiveSpeed;
+      } else {
+        astronautY += effectiveSpeed;
+      }
+    } else {
+      if (keyIsDown(87)) astronautY -= effectiveSpeed;
+      if (keyIsDown(83)) astronautY += effectiveSpeed;
+    }
 
     astronautY = constrain(astronautY, 0, 420);
 
@@ -1351,12 +2240,20 @@ function updateAstronaut() {
     if (activeEffect === "spin") {
       spinAngle += SPIN_RATE;
     }
+  } else if (level3TrackpadControlsReady()) {
+    if (mouseIsPressed) {
+      astronautY -= effectiveSpeed;
+    } else {
+      astronautY += effectiveSpeed;
+    }
+
+    astronautY = constrain(astronautY, 0, 420);
   } else if (thrusterControlPromptActive) {
-    if (keyIsDown(UP_ARROW)) {
+    if (keyIsDown(87)) {
       astronautY -= effectiveSpeed;
       thrusterUpPressed = true;
     }
-    if (keyIsDown(DOWN_ARROW)) {
+    if (keyIsDown(83)) {
       astronautY += effectiveSpeed;
       thrusterDownPressed = true;
     }
@@ -1384,17 +2281,30 @@ function updateAstronaut() {
   if (shouldDrawAstronaut) {
     let aw = 75,
       ah = 110;
-    let cx = astronautX + 25;
-    let cy = astronautY + 40;
+    const astronautCenterX = astronautX + 25;
+    const astronautCenterY = astronautY + 40;
 
     if (activeEffect === "spin") {
       push();
-      translate(cx, cy);
+      translate(astronautCenterX, astronautCenterY);
       rotate(spinAngle);
       image(imgDefaultPose, 0, 0, aw, ah);
       pop();
     } else {
-      image(imgDefaultPose, cx, cy, aw, ah);
+      image(imgDefaultPose, astronautCenterX, astronautCenterY, aw, ah);
+    }
+
+    if (isShieldActive()) {
+      push();
+      ellipseMode(CENTER);
+      noStroke();
+      fill(80, 170, 255, 35);
+      circle(astronautCenterX, astronautCenterY, 130);
+      stroke(120, 200, 255, 150);
+      strokeWeight(4);
+      noFill();
+      circle(astronautCenterX, astronautCenterY, 130);
+      pop();
     }
   }
 }
@@ -1407,6 +2317,10 @@ function drawAirPulses() {
 
     if (activeEffect === "spin") {
       fill(255, 210, 30, p.alpha);
+    } else if (activeEffect === "thrusterFailure") {
+      fill(194, 36, 128, p.alpha);
+    } else if (activeEffect === "shieldFailure") {
+      fill(255, 145, 40, p.alpha);
     } else if (activeEffect === "slow") {
       fill(255, 55, 55, p.alpha);
     } else {
@@ -1428,13 +2342,31 @@ function drawAirPulses() {
 // ENVIRONMENT
 // =====================
 function drawMars() {
-  background(10, 20, 50);
+  if (currentMission === 3) {
+    background(12, 2, 24);
+  } else if (currentMission === 2) {
+    background(1, 14, 16);
+  } else {
+    background(20, 8, 2);
+  }
+
+  const touchdownFrozen =
+    gameState === "playing" &&
+    gameplayFrozen &&
+    distance <= 0 &&
+    baseRevealStarted &&
+    baseRevealX !== null;
+  const level2FrozenIntro =
+    currentMission >= 2 && gameState === "playing" && gameplayFrozen;
+  const freezeStarScroll = touchdownFrozen || level2FrozenIntro;
 
   // Draw the Mars scenery in the background for atmosphere.
   fill(255);
   noStroke();
   for (let s of stars) {
-    s.x -= gameSpeed * 0.9;
+    if (!freezeStarScroll) {
+      s.x -= gameSpeed * 0.9;
+    }
     if (s.x < 0) s.x += width;
     circle(s.x, s.y, 2);
   }
@@ -1478,11 +2410,23 @@ function drawMars() {
   // Ground
   // -------------------------------------------------
   noStroke();
-  fill(170, 75, 45);
+  if (currentMission === 3) {
+    fill(48, 24, 86);
+  } else if (currentMission === 2) {
+    fill(14, 82, 88);
+  } else {
+    fill(170, 75, 45);
+  }
   rect(0, 500, width, 100);
 
   // Soft highlight on the ground
-  fill(210, 115, 70, 60);
+  if (currentMission === 3) {
+    fill(96, 58, 150, 80);
+  } else if (currentMission === 2) {
+    fill(42, 132, 138, 80);
+  } else {
+    fill(210, 115, 70, 60);
+  }
   rect(0, 500, width, 8);
 }
 
@@ -1495,27 +2439,116 @@ function drawObstacles() {
   for (let i = obstacles.length - 1; i >= 0; i--) {
     let o = obstacles[i];
 
-    // Draw rock image centred on its bounding box
-    image(o.img, o.x + o.w / 2, o.y + o.h / 2, o.w, o.h);
+    if (o.type === "cloud") {
+      // Toxic cloud cluster for Level 2+.
+      noStroke();
+      fill(16, 120, 112);
+      for (let lobe of o.lobes) {
+        circle(o.x + lobe.cx, o.y + lobe.cy, lobe.r * 2);
+      }
+    } else if (o.type === "spike") {
+      // Level 3 hazards: inverted crystal-like triangles.
+      noStroke();
+      fill(116, 78, 184);
+      triangle(o.x, o.y, o.x + o.w, o.y, o.x + o.w / 2, o.y + o.h);
+      fill(164, 126, 228, 120);
+      triangle(
+        o.x + o.w * 0.18,
+        o.y + o.h * 0.08,
+        o.x + o.w * 0.82,
+        o.y + o.h * 0.08,
+        o.x + o.w / 2,
+        o.y + o.h * 0.72,
+      );
+    } else if (o.type === "borderSpike") {
+      // Occasional large border-attached crystals for Level 3.
+      noStroke();
+      fill(92, 58, 156);
+
+      if (o.edge === "top") {
+        triangle(o.x, o.y, o.x + o.w, o.y, o.x + o.w / 2, o.y + o.h);
+        fill(144, 102, 210, 120);
+        triangle(
+          o.x + o.w * 0.2,
+          o.y + o.h * 0.06,
+          o.x + o.w * 0.8,
+          o.y + o.h * 0.06,
+          o.x + o.w / 2,
+          o.y + o.h * 0.7,
+        );
+      } else {
+        triangle(o.x, o.y + o.h, o.x + o.w, o.y + o.h, o.x + o.w / 2, o.y);
+        fill(144, 102, 210, 120);
+        triangle(
+          o.x + o.w * 0.2,
+          o.y + o.h * 0.94,
+          o.x + o.w * 0.8,
+          o.y + o.h * 0.94,
+          o.x + o.w / 2,
+          o.y + o.h * 0.3,
+        );
+      }
+
+      if (
+        !gameplayFrozen &&
+        currentMission === 3 &&
+        o.edge === "top" &&
+        random() < BORDER_CRYSTAL_DROP_CHANCE
+      ) {
+        spawnBorderCrystalShard(o);
+      }
+    } else if (o.type === "alien") {
+      // Ground aliens for Level 2 that patrol left.
+      noStroke();
+      fill(80, 210, 110);
+      rect(o.x, o.y, o.w, o.h, 4);
+
+      // Tiny leg animation to suggest walking.
+      const stepOffset = frameCount % 20 < 10 ? 0 : 2;
+      fill(45, 160, 75);
+      rect(o.x + 4, o.y + o.h - 4 + stepOffset, 7, 4, 2);
+      rect(o.x + o.w - 11, o.y + o.h - 4 + (2 - stepOffset), 7, 4, 2);
+
+      if (
+        !gameplayFrozen &&
+        currentMission >= 2 &&
+        !o.hasThrown &&
+        o.x + o.w / 2 >= width / 2 &&
+        o.nextThrowAt !== undefined &&
+        frameCount >= o.nextThrowAt
+      ) {
+        spawnAlienProjectile(o);
+        o.hasThrown = true;
+      }
+    } else {
+      // Draw rock image centred on its bounding box
+      image(o.img, o.x + o.w / 2, o.y + o.h / 2, o.w, o.h);
+    }
 
     if (!gameplayFrozen) {
-      o.x -= gameSpeed;
-      if (o.x < -100) {
+      const obstacleSpeed =
+        o.type === "alien" ? gameSpeed * ALIEN_SPEED_MULT : gameSpeed;
+      o.x -= obstacleSpeed;
+
+      const hasFullyLeftScreen =
+        o.type === "borderSpike" ? o.x + o.w < 0 : o.x < -100;
+      if (hasFullyLeftScreen) {
         obstacles.splice(i, 1);
         continue;
       }
 
       // Collision
       let hit = obstacleHitAstronaut(o);
-      if (hit) {
-        airSupply -= 1;
+      if (hit && !o.hasHitAstronaut) {
+        airSupply -= AIR_SUPPLY_STEP;
+        o.hasHitAstronaut = true;
+        sfxHit();
+        blinkFramesLeft = BLINK_TOGGLES * BLINK_TOGGLE_EVERY;
+        hitCooldownFrames = 20;
+      }
 
-        if (!o.hasHitAstronaut) {
-          o.hasHitAstronaut = true;
-          sfxHit();
-          blinkFramesLeft = BLINK_TOGGLES * BLINK_TOGGLE_EVERY;
-          hitCooldownFrames = 20;
-        }
+      if (!hit) {
+        o.hasHitAstronaut = false;
       }
     }
   }
@@ -1572,6 +2605,14 @@ function drawUI() {
     statusR = 255;
     statusG = 55;
     statusB = 55;
+  } else if (activeEffect === "shieldFailure") {
+    statusR = 255;
+    statusG = 145;
+    statusB = 40;
+  } else if (activeEffect === "thrusterFailure") {
+    statusR = 194;
+    statusG = 36;
+    statusB = 128;
   } else if (activeEffect === "spin") {
     statusR = 255;
     statusG = 210;
@@ -1601,7 +2642,7 @@ function drawUI() {
 
   fill(0, 0, 0, 120);
   rect(barX, barY, barW, barH, 6);
-  fill(20, 39, 97);
+  fill(80, 140, 230);
   rect(barX, barY, barW * distanceBarDisplay, barH, 5);
 
   fill(235);
@@ -1636,7 +2677,14 @@ function drawImageFitCenter(img, cx, cy, maxW, maxH) {
 }
 
 function drawLoseScreen() {
-  background(8, 14, 34);
+  background(10, 20, 50);
+
+  fill(255);
+  noStroke();
+  for (let s of stars) {
+    circle(s.x, s.y, 2);
+  }
+
   drawImageFitCenter(imgDeathPose, width / 2, height / 2 - 120, 100, 130);
   fill(255, 0, 0, 150);
   textAlign(CENTER);
@@ -1645,23 +2693,73 @@ function drawLoseScreen() {
 
   textSize(22);
   fill(255, 255, 255, 175);
-  text("Press R to restart", width / 2, height / 2 + 50);
+  text("Press R to restart mission", width / 2, height / 2 + 50);
+  text("Press H to return to home screen", width / 2, height / 2 + 84);
   fill(255, 255, 255, 100);
   text("TIP: press P to pause and unpause the game", width / 2, height - 50);
 }
 
 function drawWinScreen() {
-  background(8, 14, 34);
+  background(10, 20, 50);
+
+  fill(255);
+  noStroke();
+  for (let s of stars) {
+    circle(s.x, s.y, 2);
+  }
+
   const centerY = height / 2;
+  const winTitle = "MISSION " + currentMission + " ACCOMPLISHED!";
 
   drawImageFitCenter(imgCelebratoryPose, width / 2, centerY - 70, 80, 110);
   fill(60, 180, 100);
   textSize(45);
   textAlign(CENTER);
-  text("MISSION ACCOMPLISHED!", width / 2, centerY + 18);
+  text(winTitle, width / 2, centerY + 18);
+
+  const nextMissionButtonW = 210;
+  const nextMissionButtonH = 46;
+  const nextMissionButtonX = width / 2 - nextMissionButtonW / 2;
+  const nextMissionButtonY = centerY + 78;
+
+  fill(70, 120, 210);
+  noStroke();
+  rect(
+    nextMissionButtonX,
+    nextMissionButtonY,
+    nextMissionButtonW,
+    nextMissionButtonH,
+    12,
+  );
+
+  if (
+    mouseX > nextMissionButtonX &&
+    mouseX < nextMissionButtonX + nextMissionButtonW &&
+    mouseY > nextMissionButtonY &&
+    mouseY < nextMissionButtonY + nextMissionButtonH
+  ) {
+    fill(255, 255, 255, 35);
+    rect(
+      nextMissionButtonX,
+      nextMissionButtonY,
+      nextMissionButtonW,
+      nextMissionButtonH,
+      12,
+    );
+  }
+
+  fill(255);
+  textSize(22);
+  textAlign(CENTER, CENTER);
+  text(
+    "Next Mission",
+    nextMissionButtonX + nextMissionButtonW / 2,
+    nextMissionButtonY + nextMissionButtonH / 2 + 1,
+  );
+
   textSize(24);
   fill(255, 255, 255, 175);
-  text("Press R to play again", width / 2, centerY + 68);
+  text("Press H to return to home screen", width / 2, height - 50);
 }
 
 // =====================
@@ -1924,7 +3022,13 @@ function drawStartRocket(cx, cy, size) {
 }
 
 function drawPausedScreen() {
-  background(8, 14, 34);
+  background(10, 20, 50);
+
+  fill(255);
+  noStroke();
+  for (let s of stars) {
+    circle(s.x, s.y, 2);
+  }
 
   fill(255);
   textAlign(CENTER);
@@ -1934,7 +3038,138 @@ function drawPausedScreen() {
   textSize(22);
   fill(210);
   text("Press P to resume", width / 2, height / 2 + 50);
-  text("Press R to return to start", width / 2, height / 2 + 84);
+  text("Press H to return to home screen", width / 2, height / 2 + 84);
+}
+
+function drawCheatPanel() {
+  const panelX = 16;
+  const panelY = 16;
+  const panelW = 360;
+  const panelH = 175;
+
+  push();
+
+  noStroke();
+  fill(0, 0, 0, 170);
+  rect(panelX, panelY, panelW, panelH, 10);
+
+  fill(235);
+  textAlign(LEFT, TOP);
+  textSize(16);
+  text("CHEAT PANEL", panelX + 12, panelY + 10);
+  textSize(15);
+  text("1, 2, 3: jump to that level", panelX + 12, panelY + 40);
+  text("e: skip to end of level", panelX + 12, panelY + 65);
+  text("h: jump to home screen", panelX + 12, panelY + 90);
+  text("m: jump to mission accomplished screen", panelX + 12, panelY + 115);
+  text("o: jump to game over screen", panelX + 12, panelY + 140);
+
+  pop();
+}
+
+function jumpToCheatLevel(level) {
+  if (level < 1 || level > 3) return;
+
+  obstaclesPerWave = level;
+  nextObstacleIncreaseAt = level * 400;
+  distance = startingDistance - (level - 1) * 400;
+  distance = constrain(distance, 0, startingDistance);
+}
+
+function jumpToCheatLevelEnd() {
+  gameState = "playing";
+  gameplayFrozen = false;
+  distance = 50;
+  loop();
+}
+
+function jumpToCheatScreen(targetState) {
+  if (targetState === "start") {
+    resetGameToStart();
+    return;
+  }
+
+  gameState = targetState;
+  gameplayFrozen = false;
+  stopMusic();
+  loop();
+}
+
+function startMissionLevel(level, freezeOnStart = false) {
+  currentMission = level;
+
+  astronautX = 150;
+  astronautY = 400;
+
+  obstacles = [];
+  obstacleTimer = 0;
+  obstacleInterval = 120;
+  obstaclesPerWave = 1;
+  nextObstacleIncreaseAt = 400;
+
+  airSupply = 100;
+  distance = startingDistance;
+  distanceBarDisplay = 0;
+  lowAirWarningPlayed = false;
+  lowAirWarningTextStartMs = 0;
+  lowAirWarningTextUntilMs = 0;
+  lastAirDrain = millis();
+
+  airPulses = [];
+  alienProjectiles = [];
+  airBubbles = [];
+  level2AirBubblesSpawned = 0;
+  blinkFramesLeft = 0;
+  hitCooldownFrames = 0;
+
+  stardustParticles = [];
+  stardustTimer = 0;
+  stardustInterval = 170;
+
+  activeEffect = null;
+  activeEffectStartMs = 0;
+  statusText = "STABLE";
+  spinAngle = 0;
+
+  justInTimeMessageStartMs = 0;
+  touchdownWinFadeActive = false;
+  touchdownWinFadeStartMs = 0;
+
+  baseRevealX = null;
+  baseRevealStarted = false;
+  removedFinalTwoObstacles = false;
+
+  playedLoseCue = false;
+  playedWinCue = false;
+
+  gameState = "playing";
+  gameplayFrozen = freezeOnStart;
+  level2IntroActive = freezeOnStart && level >= 2;
+  level2IntroMessageStartMs = 0;
+  level2IntroStep = 1;
+  level2ShieldKeyPressed = false;
+  level3TrackpadPressed = false;
+  level3TrackpadReleased = false;
+
+  if (level2IntroActive) {
+    frozenAstronautBaseY = astronautY;
+    level2IntroMessageStartMs = millis();
+    if (level === 3) {
+      sfxL3MC1();
+    } else {
+      sfxL2MC1();
+    }
+  }
+
+  if (level === 3) {
+    playBackgroundTrack(bgMusicSaturn, true);
+  } else if (level >= 2) {
+    playBackgroundTrack(bgMusicJupiter, true);
+  } else {
+    playBackgroundTrack(bgMusic, true);
+  }
+
+  loop();
 }
 
 function drawPostLandingBriefingOverlay() {
@@ -2009,12 +3244,15 @@ function resetGameToStart() {
   lastAirDrain = millis();
 
   airPulses = [];
+  alienProjectiles = [];
+  airBubbles = [];
+  level2AirBubblesSpawned = 0;
   blinkFramesLeft = 0;
   hitCooldownFrames = 0;
 
   stardustParticles = [];
   stardustTimer = 0;
-  stardustInterval = 300;
+  stardustInterval = 170;
 
   activeEffect = null;
   statusText = "STABLE";
@@ -2038,6 +3276,7 @@ function resetGameToStart() {
   checklistCompletePromptActive = false;
   checklistCompletePromptStartMs = 0;
   thrusterControlPromptActive = false;
+  thrusterControlPromptStartMs = 0;
   thrusterUpPressed = false;
   thrusterDownPressed = false;
   thrusterCompletePromptActive = false;
@@ -2050,6 +3289,14 @@ function resetGameToStart() {
   oxygenWarningPromptStartMs = 0;
   finalSignoffPromptActive = false;
   finalSignoffPromptStartMs = 0;
+  justInTimeMessageStartMs = 0;
+  touchdownWinFadeActive = false;
+  touchdownWinFadeStartMs = 0;
+  currentMission = 1;
+  level2IntroActive = false;
+  level2IntroMessageStartMs = 0;
+  level2IntroStep = 1;
+  level2ShieldKeyPressed = false;
   screenFadeAlpha = 0;
   launchRocketX = 0;
   launchRocketY = 300;
@@ -2069,6 +3316,53 @@ function keyPressed() {
 
   let k = key.toLowerCase();
 
+  if (k === "r" && gameState !== "start") {
+    startMissionLevel(currentMission, false);
+    return;
+  }
+
+  if (k === "c") {
+    cheatPanelVisible = !cheatPanelVisible;
+    return;
+  }
+
+  if (k === "1") {
+    startMissionLevel(1, false);
+    return;
+  }
+  if (k === "2") {
+    startMissionLevel(2, false);
+    return;
+  }
+  if (k === "3") {
+    startMissionLevel(3, false);
+    return;
+  }
+  if (k === "e") {
+    jumpToCheatLevelEnd();
+    return;
+  }
+  if (k === "h") {
+    jumpToCheatScreen("start");
+    return;
+  }
+  if (k === "m") {
+    // Pick the most relevant mission win screen for the current context.
+    if (gameState === "start" || currentMission < 2) {
+      currentMission = 1;
+    } else if (currentMission < 3) {
+      currentMission = 2;
+    } else {
+      currentMission = 3;
+    }
+    jumpToCheatScreen("win");
+    return;
+  }
+  if (k === "o") {
+    jumpToCheatScreen("lose");
+    return;
+  }
+
   if (k === "p") {
     if (
       gameState === "playing" &&
@@ -2076,6 +3370,10 @@ function keyPressed() {
       !postLandingBriefingActive
     ) {
       gameplayFrozen = false;
+      level2IntroActive = false;
+      level2IntroMessageStartMs = 0;
+      level2IntroStep = 1;
+      level2ShieldKeyPressed = false;
       lastAirDrain = millis();
     } else if (gameState === "playing") {
       gameState = "paused";
@@ -2088,10 +3386,6 @@ function keyPressed() {
     }
     return;
   }
-
-  if (k === "r") {
-    resetGameToStart();
-  }
 }
 
 // =====================
@@ -2100,6 +3394,223 @@ function keyPressed() {
 function mousePressed() {
   // Unlock audio on first interaction
   userStartAudio();
+
+  if (level2IntroActive && currentMission === 3 && gameState === "playing") {
+    if (level3TrackpadCheckReady()) {
+      level3TrackpadPressed = true;
+    }
+
+    const level3IntroMessage =
+      level2IntroStep === 1
+        ? LEVEL3_WELCOME_MESSAGE
+        : level2IntroStep === 2
+          ? LEVEL3_CRYSTAL_MESSAGE
+          : level2IntroStep === 3
+            ? LEVEL3_BACKUP_THRUSTER_MESSAGE
+            : level2IntroStep === 4
+              ? LEVEL3_BACKUP_CHECK_MESSAGE
+              : level2IntroStep === 5
+                ? LEVEL3_TRACKPAD_MESSAGE
+                : level2IntroStep === 6
+                  ? LEVEL3_DEBRIS_SHIELD_MESSAGE
+                  : LEVEL3_GOOD_LUCK_MESSAGE;
+    const elapsedMs = millis() - level2IntroMessageStartMs;
+    const charsVisible = min(
+      floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR),
+      level3IntroMessage.length,
+    );
+
+    if (
+      charsVisible >= level3IntroMessage.length &&
+      (level2IntroStep !== 5 ||
+        (level3TrackpadCheckReady() && level3TrackpadReleased))
+    ) {
+      textSize(20);
+      const level3CopyButtonLabel =
+        level2IntroStep === 1
+          ? "Copy!"
+          : level2IntroStep === 4
+            ? "Clear!"
+            : level2IntroStep === 5
+              ? "Check!"
+              : level2IntroStep === 7
+                ? "Start mission"
+                : "Copy";
+      const level3CopyButtonW = textWidth(level3CopyButtonLabel) + 40;
+      const level3CopyButtonH = 42;
+      const level3CopyButtonX = width / 2 - level3CopyButtonW / 2;
+      const level3CopyButtonY = height / 2 + 28;
+
+      if (
+        mouseX > level3CopyButtonX &&
+        mouseX < level3CopyButtonX + level3CopyButtonW &&
+        mouseY > level3CopyButtonY &&
+        mouseY < level3CopyButtonY + level3CopyButtonH
+      ) {
+        if (level2IntroStep === 1) {
+          level2IntroStep = 2;
+          level2IntroMessageStartMs = millis();
+          sfxL3MC2();
+        } else if (level2IntroStep === 2) {
+          level2IntroStep = 3;
+          level2IntroMessageStartMs = millis();
+          sfxL3MC3();
+        } else if (level2IntroStep === 3) {
+          level2IntroStep = 4;
+          level2IntroMessageStartMs = millis();
+          sfxL3MC4();
+        } else if (level2IntroStep === 4) {
+          level2IntroStep = 5;
+          level2IntroMessageStartMs = millis();
+          level3TrackpadPressed = false;
+          level3TrackpadReleased = false;
+          sfxL3MC5();
+        } else if (level2IntroStep === 5) {
+          level2IntroStep = 6;
+          level2IntroMessageStartMs = millis();
+          level3TrackpadPressed = false;
+          level3TrackpadReleased = false;
+          sfxL3MC6();
+        } else if (level2IntroStep === 6) {
+          level2IntroStep = 7;
+          level2IntroMessageStartMs = millis();
+          level3TrackpadPressed = false;
+          level3TrackpadReleased = false;
+          sfxL3MC7();
+        } else {
+          level2IntroActive = false;
+          level2IntroMessageStartMs = 0;
+          level2IntroStep = 1;
+          level2ShieldKeyPressed = false;
+          level3TrackpadPressed = false;
+          level3TrackpadReleased = false;
+          gameplayFrozen = false;
+          lastAirDrain = millis();
+        }
+        return;
+      }
+    }
+
+    return;
+  }
+
+  if (level2IntroActive && currentMission === 2 && gameState === "playing") {
+    const level2IntroMessage =
+      level2IntroStep === 1
+        ? LEVEL2_WELCOME_MESSAGE
+        : level2IntroStep === 2
+          ? LEVEL2_LIFE_MESSAGE
+          : level2IntroStep === 3
+            ? LEVEL2_SHIELD_MESSAGE
+            : level2IntroStep === 4
+              ? LEVEL2_SHIELD_ACTIVATE_MESSAGE
+              : level2IntroStep === 5
+                ? LEVEL2_SHIELD_COMPLETE_MESSAGE
+                : level2IntroStep === 6
+                  ? LEVEL2_AIR_POCKET_MESSAGE
+                  : LEVEL2_MISSION_START_MESSAGE;
+    const elapsedMs = millis() - level2IntroMessageStartMs;
+    const charsVisible = min(
+      floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR),
+      level2IntroMessage.length,
+    );
+
+    if (charsVisible >= level2IntroMessage.length) {
+      if (level2IntroStep === 4 && !level2ShieldKeyPressed) {
+        return;
+      }
+
+      textSize(20);
+      const level2CheckButtonLabel =
+        level2IntroStep === 1
+          ? "Copy!"
+          : level2IntroStep === 2
+            ? "Copy"
+            : level2IntroStep === 3
+              ? "Clear!"
+              : level2IntroStep === 4
+                ? "Check!"
+                : level2IntroStep === 5
+                  ? "Copy"
+                  : level2IntroStep === 6
+                    ? "Copy"
+                    : "Start mission";
+      const level2CheckButtonW = textWidth(level2CheckButtonLabel) + 40;
+      const level2CheckButtonH = 42;
+      const level2CheckButtonX = width / 2 - level2CheckButtonW / 2;
+      const level2CheckButtonY = height / 2 + 28;
+
+      if (
+        mouseX > level2CheckButtonX &&
+        mouseX < level2CheckButtonX + level2CheckButtonW &&
+        mouseY > level2CheckButtonY &&
+        mouseY < level2CheckButtonY + level2CheckButtonH
+      ) {
+        if (level2IntroStep === 1) {
+          level2IntroStep = 2;
+          level2IntroMessageStartMs = millis();
+          sfxL2MC2();
+        } else if (level2IntroStep === 2) {
+          level2IntroStep = 3;
+          level2IntroMessageStartMs = millis();
+          sfxL2MC3();
+        } else if (level2IntroStep === 3) {
+          level2IntroStep = 4;
+          level2IntroMessageStartMs = millis();
+          level2ShieldKeyPressed = false;
+          sfxL2MC4();
+        } else if (level2IntroStep === 4) {
+          level2IntroStep = 5;
+          level2IntroMessageStartMs = millis();
+          sfxL2MC5();
+        } else if (level2IntroStep === 5) {
+          level2IntroStep = 6;
+          level2IntroMessageStartMs = millis();
+          sfxL2MC6();
+        } else if (level2IntroStep === 6) {
+          level2IntroStep = 7;
+          level2IntroMessageStartMs = millis();
+          sfxL2MC7();
+        } else if (level2IntroStep === 7) {
+          level2IntroActive = false;
+          level2IntroMessageStartMs = 0;
+          level2IntroStep = 1;
+          level2ShieldKeyPressed = false;
+          gameplayFrozen = false;
+          lastAirDrain = millis();
+        }
+        return;
+      }
+    }
+
+    return;
+  }
+
+  if (gameState === "win") {
+    const centerY = height / 2;
+    const nextMissionButtonW = 210;
+    const nextMissionButtonH = 46;
+    const nextMissionButtonX = width / 2 - nextMissionButtonW / 2;
+    const nextMissionButtonY = centerY + 78;
+
+    if (
+      mouseX > nextMissionButtonX &&
+      mouseX < nextMissionButtonX + nextMissionButtonW &&
+      mouseY > nextMissionButtonY &&
+      mouseY < nextMissionButtonY + nextMissionButtonH
+    ) {
+      if (currentMission === 1) {
+        startMissionLevel(2, true);
+      } else if (currentMission === 2) {
+        startMissionLevel(3, true);
+      } else {
+        startMissionLevel(3, false);
+      }
+      return;
+    }
+
+    return;
+  }
 
   if (gameState === "playing" && gameplayFrozen && postLandingBriefingActive) {
     const elapsedMs = millis() - postLandingBriefingStartMs;
@@ -2237,6 +3748,7 @@ function mousePressed() {
       ) {
         checklistCompletePromptActive = false;
         thrusterControlPromptActive = true;
+        thrusterControlPromptStartMs = millis();
         thrusterUpPressed = false;
         thrusterDownPressed = false;
         sfxMC11();
@@ -2252,7 +3764,14 @@ function mousePressed() {
     gameplayFrozen &&
     thrusterControlPromptActive
   ) {
-    if (thrusterUpPressed && thrusterDownPressed) {
+    const elapsedMs = millis() - thrusterControlPromptStartMs;
+    const charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
+
+    if (
+      charsVisible >= THRUSTER_CONTROL_MESSAGE.length &&
+      thrusterUpPressed &&
+      thrusterDownPressed
+    ) {
       textSize(20);
       const thrusterCheckButtonW = textWidth("Check!") + 40;
       const thrusterCheckButtonH = 42;
@@ -2530,11 +4049,22 @@ function mousePressed() {
   }
 }
 
+function mouseReleased() {
+  if (level3TrackpadCheckReady() && level3TrackpadPressed) {
+    level3TrackpadReleased = true;
+  }
+}
+
 // =====================
 // Stardust
 // =====================
 function spawnStardust() {
-  let t = random(["slow", "spin"]);
+  let t =
+    currentMission === 3
+      ? random(["slow", "spin", "shieldFailure", "thrusterFailure"])
+      : currentMission >= 2
+        ? random(["slow", "spin", "shieldFailure"])
+        : random(["slow", "spin"]);
   let yPos = random(60, 420); // can appear at any flight height
   stardustParticles.push({
     x: width + 24,
@@ -2554,6 +4084,14 @@ function drawStardust() {
         r = 255;
         g = 55;
         b = 55;
+      } else if (d.type === "thrusterFailure") {
+        r = 194;
+        g = 36;
+        b = 128;
+      } else if (d.type === "shieldFailure") {
+        r = 255;
+        g = 145;
+        b = 40;
       } else {
         r = 255;
         g = 210;
@@ -2600,6 +4138,14 @@ function drawStardust() {
       r = 255;
       g = 55;
       b = 55; // warm red
+    } else if (d.type === "thrusterFailure") {
+      r = 194;
+      g = 36;
+      b = 128; // dark pink
+    } else if (d.type === "shieldFailure") {
+      r = 255;
+      g = 145;
+      b = 40; // orange
     } else {
       r = 255;
       g = 210;
@@ -2636,32 +4182,20 @@ function drawStardust() {
     let distSq = dx * dx + dy * dy;
 
     if (distSq < d.radius * d.radius) {
-      // Hit! New effect replaces any existing one immediately.
-      activeEffect = d.type;
-
-      if (activeEffect === "spin") {
-        statusText = "ORIENTATION LOST";
-      } else if (activeEffect === "slow") {
-        statusText = "REDUCED MOBILITY";
-      }
-
-      // Reset spin angle so the rotation starts fresh
-      if (activeEffect === "spin") spinAngle = 0;
-
-      sfxBoostUp();
-
-      stardustParticles.splice(i, 1);
-      // Optional: play a soft audio cue here if you add one later
-    }
-    if (distSq < d.radius * d.radius) {
       activeEffect = d.type;
       if (activeEffect === "spin") {
         statusText = "ORIENTATION LOST";
       } else if (activeEffect === "slow") {
         statusText = "REDUCED MOBILITY";
+      } else if (activeEffect === "thrusterFailure") {
+        statusText = "THRUSTER FAILURE";
+        level3ThrusterSwitchStartMs = millis();
+        sfxL3MC8();
+      } else if (activeEffect === "shieldFailure") {
+        statusText = "SHIELD FAILURE";
       }
       if (activeEffect === "spin") spinAngle = 0;
-      activeEffectStartMs = millis(); // ← ADD THIS LINE
+      activeEffectStartMs = millis();
       sfxBoostUp();
       stardustParticles.splice(i, 1);
     }
@@ -2677,6 +4211,16 @@ function drawEffectHUD() {
     r = 255;
     g = 55;
     b = 55;
+  } else if (activeEffect === "thrusterFailure") {
+    label = "SUIT COMPROMISED: THRUSTER FAILURE";
+    r = 194;
+    g = 36;
+    b = 128;
+  } else if (activeEffect === "shieldFailure") {
+    label = "SUIT COMPROMISED: SHIELD FAILURE";
+    r = 255;
+    g = 145;
+    b = 40;
   } else {
     label = "SUIT COMPROMISED: DISORIENTED";
     r = 255;
