@@ -248,7 +248,7 @@ let spinAngle = 0;
 const SPIN_RATE = 0.08;
 // Slow effect multiplier applied to astronautY movement
 const SLOW_MULT = 0.4;
-const SPAWN_CUTOFF_DISTANCE = 50;
+const SPAWN_CUTOFF_DISTANCE = 80;
 const NO_CLOUD_OR_STARDUST_DISTANCE = 150;
 // Obstacle Y positions (3 heights): ground, mid, high
 const OBS_HEIGHTS = [380, 235, 70];
@@ -1229,15 +1229,17 @@ function draw() {
     distance -= DISTANCE_DRAIN_PER_SECOND * (deltaTime / 1000);
     distance = max(0, distance);
 
-    // Once close to base, remove world hazards/pickups and stop showing new ones.
-    if (distance <= NO_CLOUD_OR_STARDUST_DISTANCE) {
+    const baseVisible = baseRevealX !== null && baseRevealX <= width / 2 + 180;
+
+    // Once the base starts appearing on screen, clear hazards and pickups.
+    if (baseVisible) {
       obstacles = [];
       alienProjectiles = [];
       stardustParticles = [];
       airBubbles = [];
     }
 
-    if (!removedFinalTwoObstacles && distance <= BASE_REVEAL_DISTANCE) {
+    if (!removedFinalTwoObstacles && baseVisible) {
       removeRightmostObstacles(2);
       removedFinalTwoObstacles = true;
     }
@@ -1267,6 +1269,7 @@ function draw() {
     if (
       obstacleTimer >= obstacleInterval &&
       distance > NO_CLOUD_OR_STARDUST_DISTANCE &&
+      !baseVisible &&
       distance > BASE_REVEAL_DISTANCE &&
       distance > SPAWN_CUTOFF_DISTANCE
     ) {
