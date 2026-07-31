@@ -1168,6 +1168,14 @@ function removeRightmostObstacles(count) {
   }
 }
 
+function clearMissionObjects() {
+  obstacles = [];
+  alienProjectiles = [];
+  airBubbles = [];
+  airPulses = [];
+  stardustParticles = [];
+}
+
 // =====================
 // MAIN LOOP
 // =====================
@@ -2439,6 +2447,30 @@ function drawObstacles() {
   for (let i = obstacles.length - 1; i >= 0; i--) {
     let o = obstacles[i];
 
+    const isLevel2Obstacle = o.type === "cloud" || o.type === "alien";
+    const isLevel3Obstacle = o.type === "spike" || o.type === "borderSpike";
+
+    if (currentMission === 2 && !isLevel2Obstacle) {
+      obstacles.splice(i, 1);
+      continue;
+    }
+
+    if (currentMission === 3 && !isLevel3Obstacle) {
+      obstacles.splice(i, 1);
+      continue;
+    }
+
+    if (
+      currentMission === 1 &&
+      (o.type === "cloud" ||
+        o.type === "alien" ||
+        o.type === "spike" ||
+        o.type === "borderSpike")
+    ) {
+      obstacles.splice(i, 1);
+      continue;
+    }
+
     if (o.type === "cloud") {
       // Toxic cloud cluster for Level 2+.
       noStroke();
@@ -3101,7 +3133,7 @@ function startMissionLevel(level, freezeOnStart = false) {
   astronautX = 150;
   astronautY = 400;
 
-  obstacles = [];
+  clearMissionObjects();
   obstacleTimer = 0;
   obstacleInterval = 120;
   obstaclesPerWave = 1;
@@ -3228,12 +3260,11 @@ function resetGameToStart() {
   astronautX = 150;
   astronautY = 400;
 
-  obstacles = [];
+  clearMissionObjects();
   obstacleTimer = 0;
   obstacleInterval = 120;
   obstaclesPerWave = 1;
   nextObstacleIncreaseAt = 400;
-  spawnObstacle();
 
   airSupply = 100;
   distance = startingDistance;
