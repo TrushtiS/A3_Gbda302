@@ -44,6 +44,12 @@ let hitCooldownFrames = 0;
 let cheatPanelVisible = false;
 let currentMission = 1;
 let level2IntroActive = false;
+let level3EntryAnimationActive = false;
+let level3EntryAnimationPhase = "walk";
+let level3EntryAnimationStartMs = 0;
+let level3EntryWalkTargetX = 0;
+let level3EntryJumpTargetX = 0;
+let level3EntryBaseY = 0;
 
 // Game states: "start", "playing", "paused", "win", "lose"
 let gameState = "start";
@@ -1519,11 +1525,18 @@ function draw() {
       rect(0, 0, width, height);
 
       if (fadePct >= 1) {
-        gameState = "win";
-        gameplayFrozen = false;
-        justInTimeMessageStartMs = 0;
-        touchdownWinFadeActive = false;
-        touchdownWinFadeStartMs = 0;
+        if (currentMission === 3) {
+          startLevel3BaseEntryAnimation();
+          justInTimeMessageStartMs = 0;
+          touchdownWinFadeActive = false;
+          touchdownWinFadeStartMs = 0;
+        } else {
+          gameState = "win";
+          gameplayFrozen = false;
+          justInTimeMessageStartMs = 0;
+          touchdownWinFadeActive = false;
+          touchdownWinFadeStartMs = 0;
+        }
         return;
       }
     }
@@ -2222,6 +2235,28 @@ function draw() {
 // =====================
 // PLAYER
 // =====================
+function startLevel3BaseEntryAnimation() {
+  if (currentMission !== 3 || level3EntryAnimationActive) return;
+
+  level3EntryAnimationActive = true;
+  level3EntryAnimationPhase = "walk";
+  level3EntryAnimationStartMs = millis();
+
+  const baseCenterX = baseRevealX !== null ? baseRevealX : width / 2;
+  const baseLeftEdge = baseCenterX - 220;
+  level3EntryWalkTargetX = constrain(
+    baseLeftEdge - 90,
+    astronautX + 20,
+    width - 80,
+  );
+  level3EntryJumpTargetX = constrain(
+    baseCenterX + 90,
+    level3EntryWalkTargetX + 20,
+    width - 20,
+  );
+  level3EntryBaseY = 392;
+}
+
 function updateAstronaut() {
   if (gameplayFrozen && !wasGameplayFrozenLastFrame) {
     frozenAstronautBaseY = astronautY;
@@ -2233,7 +2268,38 @@ function updateAstronaut() {
     effectiveSpeed *= SLOW_MULT; // movement is sluggish
   }
 
-  if (!gameplayFrozen) {
+  if (currentMission === 3 && level3EntryAnimationActive) {
+    if (level3EntryAnimationPhase === "walk") {
+      astronautX = min(astronautX + 3.2, level3EntryWalkTargetX);
+      const walkBob = sin(frameCount * 0.24) * 2.6;
+      astronautY = constrain(level3EntryBaseY + walkBob, 350, 420);
+
+      if (astronautX >= level3EntryWalkTargetX) {
+        level3EntryAnimationPhase = "jump";
+        level3EntryAnimationStartMs = millis();
+      }
+    } else {
+      const jumpElapsedMs = millis() - level3EntryAnimationStartMs;
+      const jumpPct = constrain(jumpElapsedMs / 700, 0, 1);
+      const jumpArc = sin(jumpPct * PI) * 72;
+      astronautX = lerp(
+        level3EntryWalkTargetX,
+        level3EntryJumpTargetX,
+        jumpPct,
+      );
+      astronautY = constrain(level3EntryBaseY - jumpArc, 300, 420);
+
+      if (jumpPct >= 1) {
+        level3EntryAnimationActive = false;
+        level3EntryAnimationPhase = "walk";
+        gameState = "win";
+        gameplayFrozen = false;
+        justInTimeMessageStartMs = 0;
+        touchdownWinFadeActive = false;
+        touchdownWinFadeStartMs = 0;
+      }
+    }
+  } else if (!gameplayFrozen) {
     if (activeEffect === "thrusterFailure") {
       if (mouseIsPressed) {
         astronautY -= effectiveSpeed;
@@ -3185,6 +3251,12 @@ function startMissionLevel(level, freezeOnStart = false) {
   level2ShieldKeyPressed = false;
   level3TrackpadPressed = false;
   level3TrackpadReleased = false;
+  level3EntryAnimationActive = false;
+  level3EntryAnimationPhase = "walk";
+  level3EntryAnimationStartMs = 0;
+  level3EntryWalkTargetX = 0;
+  level3EntryJumpTargetX = 0;
+  level3EntryBaseY = 0;
 
   if (level2IntroActive) {
     frozenAstronautBaseY = astronautY;
@@ -3331,6 +3403,12 @@ function resetGameToStart() {
   level2IntroMessageStartMs = 0;
   level2IntroStep = 1;
   level2ShieldKeyPressed = false;
+  level3EntryAnimationActive = false;
+  level3EntryAnimationPhase = "walk";
+  level3EntryAnimationStartMs = 0;
+  level3EntryWalkTargetX = 0;
+  level3EntryJumpTargetX = 0;
+  level3EntryBaseY = 0;
   screenFadeAlpha = 0;
   launchRocketX = 0;
   launchRocketY = 300;
