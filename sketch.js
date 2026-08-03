@@ -18,7 +18,7 @@ let removedFinalTwoObstacles = false;
 let airSupply = 100;
 let statusText = "STABLE";
 let distance = 1500;
-const startingDistance = distance;
+let startingDistance = distance;
 let distanceBarDisplay = 0;
 const DISTANCE_DRAIN_PER_SECOND = 30;
 let lowAirWarningPlayed = false;
@@ -254,7 +254,7 @@ let spinAngle = 0;
 const SPIN_RATE = 0.08;
 // Slow effect multiplier applied to astronautY movement
 const SLOW_MULT = 0.4;
-const SPAWN_CUTOFF_DISTANCE = 80;
+const SPAWN_CUTOFF_DISTANCE = 225;
 const NO_CLOUD_OR_STARDUST_DISTANCE = 150;
 // Obstacle Y positions (3 heights): ground, mid, high
 const OBS_HEIGHTS = [380, 235, 70];
@@ -273,7 +273,7 @@ const CRYSTAL_SHARD_RADIUS = 6;
 const SHIELD_RADIUS = 65;
 const AIR_SUPPLY_STEP = 8;
 const LEVEL2_TOTAL_AIR_BUBBLES = 4;
-const LEVEL2_AIR_BUBBLE_TRIGGERS = [1200, 900, 600, 300];
+const LEVEL2_AIR_BUBBLE_TRIGGERS = [1400, 1050, 700, 350];
 const AIR_BUBBLE_RADIUS = 14;
 const AIR_BUBBLE_SPEED_MULT = 0.9;
 
@@ -1239,7 +1239,6 @@ function draw() {
 
     // Once the base starts appearing on screen, clear hazards and pickups.
     if (baseVisible) {
-      obstacles = [];
       alienProjectiles = [];
       stardustParticles = [];
       airBubbles = [];
@@ -3209,6 +3208,7 @@ function startMissionLevel(level, freezeOnStart = false) {
   nextObstacleIncreaseAt = 400;
 
   airSupply = 100;
+  startingDistance = level === 3 ? 2000 : level === 2 ? 1750 : 1500;
   distance = startingDistance;
   distanceBarDisplay = 0;
   lowAirWarningPlayed = false;
@@ -3243,6 +3243,7 @@ function startMissionLevel(level, freezeOnStart = false) {
   playedLoseCue = false;
   playedWinCue = false;
 
+  gameSpeed = level === 3 ? 7 : level === 2 ? 6 : 5;
   gameState = "playing";
   gameplayFrozen = freezeOnStart;
   level2IntroActive = freezeOnStart && level >= 2;
@@ -3342,6 +3343,7 @@ function resetGameToStart() {
   nextObstacleIncreaseAt = 400;
 
   airSupply = 100;
+  startingDistance = 1500;
   distance = startingDistance;
   distanceBarDisplay = 0;
   lowAirWarningPlayed = false;
@@ -3364,6 +3366,7 @@ function resetGameToStart() {
   statusText = "STABLE";
   spinAngle = 0;
 
+  gameSpeed = 5;
   gameState = "start";
   showTutorialMessage = false;
   tutorialMessageStep = 1;
@@ -4188,6 +4191,16 @@ function spawnStardust() {
   });
 }
 
+function drawSpikyShape(x, y, outerR, innerR, numSpikes) {
+  beginShape();
+  for (let i = 0; i < numSpikes * 2; i++) {
+    let angle = (PI / numSpikes) * i - HALF_PI;
+    let r = i % 2 === 0 ? outerR : innerR;
+    vertex(x + cos(angle) * r, y + sin(angle) * r);
+  }
+  endShape(CLOSE);
+}
+
 function drawStardust() {
   if (gameplayFrozen) {
     for (let d of stardustParticles) {
@@ -4213,19 +4226,18 @@ function drawStardust() {
       noFill();
       stroke(r, g, b, 28);
       strokeWeight(d.radius * 1.4);
-      circle(d.x, d.y, d.radius * 3.6);
-
+      drawSpikyShape(d.x, d.y, d.radius * 3.6, d.radius * 0.42, 27);
       stroke(r, g, b, 55);
       strokeWeight(d.radius * 0.7);
-      circle(d.x, d.y, d.radius * 2.4);
+      drawSpikyShape(d.x, d.y, d.radius * 2.4, d.radius * 4.75, 27);
 
       stroke(r, g, b, 90);
       strokeWeight(d.radius * 0.35);
-      circle(d.x, d.y, d.radius * 1.5);
+      drawSpikyShape(d.x, d.y, d.radius * 1.5, d.radius * 2.5, 27);
 
       noStroke();
       fill(r, g, b, 210);
-      circle(d.x, d.y, d.radius);
+      drawSpikyShape(d.x, d.y, d.radius, d.radius * 0.42, 27);
     }
     return;
   }
@@ -4268,22 +4280,22 @@ function drawStardust() {
     // Outermost ring — very faint
     stroke(r, g, b, 28);
     strokeWeight(d.radius * 1.4);
-    circle(d.x, d.y, d.radius * 3.6);
+    drawSpikyShape(d.x, d.y, d.radius * 1.8, d.radius * 0.42, 17);
 
     // Mid ring
     stroke(r, g, b, 55);
     strokeWeight(d.radius * 0.7);
-    circle(d.x, d.y, d.radius * 2.4);
+    drawSpikyShape(d.x, d.y, d.radius * 1.3, d.radius * 0.75, 17);
 
     // Inner ring
     stroke(r, g, b, 90);
     strokeWeight(d.radius * 0.35);
-    circle(d.x, d.y, d.radius * 1.5);
+    drawSpikyShape(d.x, d.y, d.radius * 0.75, d.radius * 0.5, 17);
 
     // Solid core
     noStroke();
     fill(r, g, b, 210);
-    circle(d.x, d.y, d.radius);
+    drawSpikyShape(d.x, d.y, d.radius * 0.42, d.radius * 0.32, 17);
 
     // --- Collision: circle vs astronaut rect ---
     // Find the closest point on the astronaut's bounding box to the stardust centre
