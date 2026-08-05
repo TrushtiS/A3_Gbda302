@@ -51,6 +51,7 @@ let level3EntryWalkTargetX = 0;
 let level3EntryJumpTargetX = 0;
 let level3EntryBaseY = 0;
 
+
 // Game states: "start", "playing", "paused", "win", "lose"
 let gameState = "start";
 let showTutorialMessage = false;
@@ -236,6 +237,15 @@ let imgVolcano1;
 let imgVolcano2;
 let imgRocket2;
 let imgBase;
+let imgAlien;
+let imgCloud1;
+let imgCloud2;
+let imgCrystalWall;
+let imgCrystalRock;
+let imgCrystalSmall1;
+let imgCrystalSmall2;
+let imgFallingCrystal1;
+let imgFallingCrystal2;
 
 // Rock images array
 let rockImages = [];
@@ -349,6 +359,15 @@ function preload() {
   imgVolcano2 = loadImage("assets/image/volcanoe2.png");
   imgRocket2 = loadImage("assets/image/rocket2.png");
   imgBase = loadImage("assets/image/base.png");
+  imgAlien = loadImage("assets/image/alien.png");
+  imgCloud1 = loadImage("assets/image/cloud_1.png");
+  imgCloud2 = loadImage("assets/image/cloud_2.png"); 
+  imgCrystalWall = loadImage("assets/image/Crystals_wall.png");
+  imgCrystalRock = loadImage("assets/image/rock.png");
+  imgCrystalSmall1 = loadImage("assets/image/small_rock.png");
+  imgCrystalSmall2 = loadImage("assets/image/small_rock_2.png.png");
+  imgFallingCrystal1 = loadImage("assets/image/obstacles_rock_1.png");
+  imgFallingCrystal2 = loadImage("assets/image/obstacles_rock_2.png");
 }
 
 // Plays the hit SFX — cloneNode lets it overlap itself on rapid hits
@@ -907,6 +926,7 @@ function spawnAlienProjectile(alien) {
     vy: (dy / mag) * ALIEN_ROCK_SPEED,
     r: ALIEN_ROCK_RADIUS,
     deflected: false,
+    angle: 0,
   });
 }
 
@@ -934,18 +954,20 @@ function drawAlienProjectiles() {
   for (let i = alienProjectiles.length - 1; i >= 0; i--) {
     let p = alienProjectiles[i];
 
-    noStroke();
-    if (p.kind === "crystalShard") {
-      fill(p.deflected ? 170 : color(166, 118, 230));
-      push();
-      translate(p.x, p.y);
-      rotate(atan2(p.vy, p.vx) + HALF_PI);
-      triangle(-p.r * 0.9, -p.r * 0.55, p.r * 0.9, -p.r * 0.55, 0, p.r * 1.1);
-      pop();
-    } else {
-      fill(p.deflected ? 170 : 120);
-      circle(p.x, p.y, p.r * 2);
+    push();
+    imageMode(CENTER);
+
+    translate(p.x, p.y);
+
+    if (p.angle === undefined) {
+        p.angle = 0;
     }
+    p.angle += 0.15;
+    rotate(p.angle);
+
+    image(imgCrystalRock, 0, 0, 35, 35);
+
+    pop();
 
     if (!gameplayFrozen) {
       p.x += p.vx;
@@ -1069,12 +1091,14 @@ function spawnObstacle(xOffset = 0) {
       });
       return;
     }
+    let cloudY = random(70, 400);
 
     obstacles.push({
       x: width + 20 + xOffset,
-      y: yPos,
-      w,
-      h,
+      y: cloudY,
+      w: 200,
+      h: 130,
+      img: random([imgCloud1, imgCloud2]),
       type: "cloud",
       lobes: [
         { cx: w * 0.24, cy: h * 0.48, r: h * 0.24 },
@@ -1220,6 +1244,13 @@ function draw() {
   drawObstacles();
   drawAlienProjectiles();
   drawAirBubbles();
+  drawEffectHUD();
+
+  if (activeEffect && millis() - activeEffectStartMs > ACTIVE_EFFECT_DURATION_MS) {
+  activeEffect = null;
+  statusText = "STABLE";
+  spinAngle = 0;
+}
 
   // Keep the suit leak visual active even while gameplay is frozen.
   if (millis() - lastAirDrain > 1000) {
@@ -2517,6 +2548,8 @@ function drawObstacles() {
 
     const isLevel2Obstacle = o.type === "cloud" || o.type === "alien";
     const isLevel3Obstacle = o.type === "spike" || o.type === "borderSpike";
+    let w = 120;
+    let h = 75;
 
     if (currentMission === 2 && !isLevel2Obstacle) {
       obstacles.splice(i, 1);
@@ -2541,52 +2574,26 @@ function drawObstacles() {
 
     if (o.type === "cloud") {
       // Toxic cloud cluster for Level 2+.
-      noStroke();
-      fill(16, 120, 112);
-      for (let lobe of o.lobes) {
-        circle(o.x + lobe.cx, o.y + lobe.cy, lobe.r * 2);
-      }
+      image(
+        o.img,
+        o.x + o.w/2,
+        o.y + o.h/2,
+        o.w,
+        o.h
+      );
     } else if (o.type === "spike") {
       // Level 3 hazards: inverted crystal-like triangles.
-      noStroke();
-      fill(116, 78, 184);
-      triangle(o.x, o.y, o.x + o.w, o.y, o.x + o.w / 2, o.y + o.h);
-      fill(164, 126, 228, 120);
-      triangle(
-        o.x + o.w * 0.18,
-        o.y + o.h * 0.08,
-        o.x + o.w * 0.82,
-        o.y + o.h * 0.08,
-        o.x + o.w / 2,
-        o.y + o.h * 0.72,
-      );
+      image(imgCrystalWall, o.x, o.y, o.w, o.h);
     } else if (o.type === "borderSpike") {
       // Occasional large border-attached crystals for Level 3.
-      noStroke();
-      fill(92, 58, 156);
+      image(imgCrystalWall, o.x, o.y, o.w, o.h);
 
       if (o.edge === "top") {
-        triangle(o.x, o.y, o.x + o.w, o.y, o.x + o.w / 2, o.y + o.h);
-        fill(144, 102, 210, 120);
-        triangle(
-          o.x + o.w * 0.2,
-          o.y + o.h * 0.06,
-          o.x + o.w * 0.8,
-          o.y + o.h * 0.06,
-          o.x + o.w / 2,
-          o.y + o.h * 0.7,
-        );
+        image(imgCrystalWall, o.x, o.y, o.w, o.h);
+
       } else {
-        triangle(o.x, o.y + o.h, o.x + o.w, o.y + o.h, o.x + o.w / 2, o.y);
-        fill(144, 102, 210, 120);
-        triangle(
-          o.x + o.w * 0.2,
-          o.y + o.h * 0.94,
-          o.x + o.w * 0.8,
-          o.y + o.h * 0.94,
-          o.x + o.w / 2,
-          o.y + o.h * 0.3,
-        );
+        image(imgCrystalWall, o.x, o.y, o.w, o.h);
+
       }
 
       if (
@@ -2599,9 +2606,13 @@ function drawObstacles() {
       }
     } else if (o.type === "alien") {
       // Ground aliens for Level 2 that patrol left.
-      noStroke();
-      fill(80, 210, 110);
-      rect(o.x, o.y, o.w, o.h, 4);
+      image(
+        imgAlien,
+        o.x + o.w/2,
+        o.y + o.h/2,
+        45,
+        45
+      );
 
       // Tiny leg animation to suggest walking.
       const stepOffset = frameCount % 20 < 10 ? 0 : 2;
