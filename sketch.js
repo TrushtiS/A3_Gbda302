@@ -4,6 +4,10 @@
 let astronautX = 150;
 let astronautY = 400;
 let speed = 2; // EDIT 6: gives astronaut lower gravity feel
+const ASTRONAUT_DRAW_W = 54;
+const ASTRONAUT_DRAW_H = 80;
+const ASTRONAUT_COLLISION_W = 40;
+const ASTRONAUT_COLLISION_H = 60;
 
 // Obstacles array — each has x, y, w, h
 let obstacles = [];
@@ -34,7 +38,18 @@ let stars = [];
 let airPulses = [];
 let alienProjectiles = [];
 let airBubbles = [];
+let stardustDustParticles = [];
 let level2AirBubblesSpawned = 0;
+let level2CloudTimerMs = 0;
+let level3MiddleCrystalTimerMs = 0;
+let level3LastMiddleCrystalBand = -1;
+let lastStardustType = null;
+let stardustSpawnCount = 0;
+let stardustWhooshCueCount = 0;
+let level3PinkStardustSpawned = 0;
+let nextStardustSourceId = 1;
+let triggeredStardustSourceIds = new Set();
+let shieldBlinkUntilMs = 0;
 let lastAirDrain = 0;
 
 let blinkFramesLeft = 0;
@@ -50,7 +65,6 @@ let level3EntryAnimationStartMs = 0;
 let level3EntryWalkTargetX = 0;
 let level3EntryJumpTargetX = 0;
 let level3EntryBaseY = 0;
-
 
 // Game states: "start", "playing", "paused", "win", "lose"
 let gameState = "start";
@@ -102,9 +116,9 @@ const LEVEL3_BACKUP_THRUSTER_MESSAGE =
   "In the event of primary thruster failure, use your backup thrusters.";
 const LEVEL3_BACKUP_CHECK_MESSAGE = "Clear to check backup thrusters?";
 const LEVEL3_TRACKPAD_MESSAGE =
-  "To thrust up, press down on the trackpad. To freefall, let go.";
+  "To thrust up, press down on the spacebar. To freefall, let go.";
 const LEVEL3_DEBRIS_SHIELD_MESSAGE =
-  "Finally, in case of falling crystal debris, deploy your defense shield.";
+  "Backup thruster check complete. Finally, in case of falling debris, use your defense shield.";
 const LEVEL3_GOOD_LUCK_MESSAGE = "Good luck, Astronaut!";
 const LEVEL3_THRUSTER_SWITCH_MESSAGE = "Switch to backup thrusters!";
 const LEVEL2_LIFE_MESSAGE =
@@ -118,6 +132,13 @@ const LEVEL2_AIR_POCKET_MESSAGE =
   "Collect the pockets of air, they will replenish the oxygen you lose from hitting toxic clouds.";
 const LEVEL2_MISSION_START_MESSAGE =
   "You are clear to start your missionl, Astronaut.";
+const LEVEL2_ENDING_MESSAGE = "Nice work, Astronaut!";
+const LEVEL3_ENDING_MESSAGE = "Perfect timing!";
+const FINAL_MISSION_MESSAGE =
+  "Great job on your missions, Astronaut! We'll see you back on Earth!";
+const FINALE_HOLD_BEFORE_HOME_FADE_MS = 1500;
+const FINALE_STARS_FADE_IN_MS = 2600;
+const START_UI_FADE_IN_MS = 1300;
 const TOUCHDOWN_WIN_DELAY_MS = 2000;
 const TOUCHDOWN_WIN_FADE_MS = 1000;
 let tutorialMessageStartMs = 0;
@@ -129,8 +150,19 @@ let rocketBaseYDisplay = 300;
 let launchTransitionActive = false;
 let fadeInFromBlack = false;
 let screenFadeAlpha = 0;
+let startUiFadeAlpha = 255;
+let startUiFadeInActive = false;
+let startShowFinaleMessageFade = false;
 let launchRocketX = 0;
 let launchRocketY = 300;
+let finaleRocketX = 0;
+let finaleRocketArrived = false;
+let finaleMessageStartMs = 0;
+let finaleMessageTypedCompleteMs = 0;
+let playedFinalMCCue = false;
+let finaleStarsFadeAlpha = 255;
+let finaleStarsFadedIn = true;
+let finaleMusicStarted = false;
 let gameplayFrozen = false;
 let postLandingBriefingActive = false;
 let postLandingBriefingStartMs = 0;
@@ -171,6 +203,9 @@ let bgMusicJupiter;
 let bgMusicSaturn;
 let hitSound;
 let boostUpSound;
+let slowDownSound;
+let shieldDownSound;
+let thrustersDownSound;
 let mc1Sound;
 let mc2Sound;
 let mc3Sound;
@@ -204,8 +239,13 @@ let l3mc5Sound;
 let l3mc6Sound;
 let l3mc7Sound;
 let l3mc8Sound;
+let w2mcSound;
+let w3mcSound;
+let finalMCSound;
 let mcWarningSound;
 let bubblePickupSound;
+let bumpSound;
+let stardustWooshSound;
 let playedLoseCue = false;
 let playedWinCue = false;
 let currentBgMusic = null;
@@ -213,6 +253,7 @@ let currentBgMusic = null;
 //Images
 // Image assets
 let imgDefaultPose;
+let imgBackupPose;
 let imgCelebratoryPose;
 let imgDeathPose;
 let imgMarsRock1;
@@ -264,26 +305,39 @@ let spinAngle = 0;
 const SPIN_RATE = 0.08;
 // Slow effect multiplier applied to astronautY movement
 const SLOW_MULT = 0.4;
-const SPAWN_CUTOFF_DISTANCE = 225;
+const SPAWN_CUTOFF_DISTANCE = 250;
 const NO_CLOUD_OR_STARDUST_DISTANCE = 150;
 // Obstacle Y positions (3 heights): ground, mid, high
 const OBS_HEIGHTS = [380, 235, 70];
 const OBSTACLE_ALPHA_HIT_THRESHOLD = 20;
 const BASE_REVEAL_DISTANCE = 150;
-const ALIEN_W = 28;
-const ALIEN_H = 28;
+const ALIEN_W = 45;
+const ALIEN_H = 45;
 const ALIEN_Y = 500 - ALIEN_H;
 const ALIEN_SPEED_MULT = 1.25;
 const ALIEN_THROW_MIN_FRAMES = 70;
 const ALIEN_THROW_MAX_FRAMES = 140;
 const ALIEN_ROCK_RADIUS = 7;
 const ALIEN_ROCK_SPEED = 6;
-const BORDER_CRYSTAL_DROP_CHANCE = 0.003;
+const ALIEN_ROCK_DRAW_SIZE = 28;
+const BORDER_CRYSTAL_DROP_CHANCE = 0.0015;
+const BORDER_CRYSTAL_EDGE_OVERLAP = 18;
 const CRYSTAL_SHARD_RADIUS = 6;
+const CRYSTAL_SHARD_SPEED = 2.2;
+const LEVEL2_CLOUD_START_INTERVAL_MS = 1000;
+const LEVEL2_CLOUD_END_INTERVAL_MS = 600;
+const LEVEL3_MIDDLE_CRYSTAL_START_INTERVAL_MS = 800;
+const LEVEL3_MIDDLE_CRYSTAL_END_INTERVAL_MS = 500;
+const LEVEL3_MIDDLE_CRYSTAL_BANDS = 5;
+const STARDUST_DUST_MAX_PARTICLES = 3600;
 const SHIELD_RADIUS = 65;
-const AIR_SUPPLY_STEP = 8;
-const LEVEL2_TOTAL_AIR_BUBBLES = 4;
+const STARDUST_WHOOSH_MIN_SPAWN_DISTANCE = 300;
+const SHIELD_BLINK_DURATION_MS = 1200;
+const SHIELD_BLINK_TOGGLE_MS = 120;
+const TARGET_HITS_PER_MISSION = 4;
+const AIR_HIT_SEVERITY_MULT = 1.08;
 const LEVEL2_AIR_BUBBLE_TRIGGERS = [1400, 1050, 700, 350];
+const LEVEL3_AIR_BUBBLE_TRIGGERS = [1800, 1550, 1300, 1050, 800, 550, 300];
 const AIR_BUBBLE_RADIUS = 14;
 const AIR_BUBBLE_SPEED_MULT = 0.9;
 
@@ -297,6 +351,9 @@ function preload() {
   bgMusicSaturn = loadSound("assets/sounds/background_music_Saturn.mp3");
   hitSound = loadSound("assets/sounds/hit_obstacle_sound_effect.mp3");
   boostUpSound = loadSound("assets/sounds/boost_up_sound_effect.mp3");
+  slowDownSound = loadSound("assets/sounds/slow_down.mp3");
+  shieldDownSound = loadSound("assets/sounds/shield_down.wav");
+  thrustersDownSound = loadSound("assets/sounds/thrusters_down.wav");
   mc1Sound = loadSound("assets/sounds/MC1.mp3");
   mc2Sound = loadSound("assets/sounds/MC2.mp3");
   mc3Sound = loadSound("assets/sounds/MC3.mp3");
@@ -330,13 +387,19 @@ function preload() {
   l3mc6Sound = loadSound("assets/sounds/L3MC6.mp3");
   l3mc7Sound = loadSound("assets/sounds/L3MC7.mp3");
   l3mc8Sound = loadSound("assets/sounds/L3MC8.mp3");
+  w2mcSound = loadSound("assets/sounds/W2MC.mp3");
+  w3mcSound = loadSound("assets/sounds/W3MC.mp3");
+  finalMCSound = loadSound("assets/sounds/finalMC.mp3");
   mcWarningSound = loadSound("assets/sounds/MCwarning.mp3");
   bubblePickupSound = loadSound("assets/sounds/sound_effect_bubble.mp3");
+  bumpSound = loadSound("assets/sounds/bump.mp3");
+  stardustWooshSound = loadSound("assets/sounds/stardust woosh.mp3");
 
   //images
-  imgDefaultPose = loadImage("assets/image/defaultpose.png");
-  imgCelebratoryPose = loadImage("assets/image/celebratorypose.png");
-  imgDeathPose = loadImage("assets/image/deathpose.png");
+  imgDefaultPose = loadImage("assets/image/astronaut.png");
+  imgBackupPose = loadImage("assets/image/astronaut_backup.png");
+  imgCelebratoryPose = loadImage("assets/image/astronaut_win.png");
+  imgDeathPose = loadImage("assets/image/astronaut_lose.png");
   imgMarsRock1 = loadImage("assets/image/marsrock1.png");
   imgMarsRock2 = loadImage("assets/image/marsrock2.png");
   imgMarsRock3 = loadImage("assets/image/marsrock3.png");
@@ -361,7 +424,7 @@ function preload() {
   imgBase = loadImage("assets/image/base.png");
   imgAlien = loadImage("assets/image/alien.png");
   imgCloud1 = loadImage("assets/image/cloud_1.png");
-  imgCloud2 = loadImage("assets/image/cloud_2.png"); 
+  imgCloud2 = loadImage("assets/image/cloud_2.png");
   imgCrystalWall = loadImage("assets/image/Crystals_wall.png");
   imgCrystalRock = loadImage("assets/image/rock.png");
   imgCrystalSmall1 = loadImage("assets/image/small_rock.png");
@@ -386,6 +449,46 @@ function sfxBoostUp() {
   }
   boostUpSound.setVolume(0.05);
   boostUpSound.play();
+}
+
+function sfxSlowDown() {
+  if (!slowDownSound) return;
+
+  if (slowDownSound.isPlaying()) {
+    slowDownSound.stop();
+  }
+  slowDownSound.setVolume(0.7);
+  slowDownSound.play();
+}
+
+function sfxStardustWoosh() {
+  if (!stardustWooshSound) return;
+
+  if (stardustWooshSound.isPlaying()) {
+    stardustWooshSound.stop();
+  }
+  stardustWooshSound.setVolume(0.35);
+  stardustWooshSound.play();
+}
+
+function sfxShieldDown() {
+  if (!shieldDownSound) return;
+
+  if (shieldDownSound.isPlaying()) {
+    shieldDownSound.stop();
+  }
+  shieldDownSound.setVolume(0.5);
+  shieldDownSound.play();
+}
+
+function sfxThrustersDown() {
+  if (!thrustersDownSound) return;
+
+  if (thrustersDownSound.isPlaying()) {
+    thrustersDownSound.stop();
+  }
+  thrustersDownSound.setVolume(0.6);
+  thrustersDownSound.play();
 }
 
 function sfxMC1() {
@@ -549,6 +652,33 @@ function sfxMC18() {
     mc18Sound.stop();
   }
   mc18Sound.play();
+}
+
+function sfxW2MC() {
+  if (!w2mcSound) return;
+
+  if (w2mcSound.isPlaying()) {
+    w2mcSound.stop();
+  }
+  w2mcSound.play();
+}
+
+function sfxW3MC() {
+  if (!w3mcSound) return;
+
+  if (w3mcSound.isPlaying()) {
+    w3mcSound.stop();
+  }
+  w3mcSound.play();
+}
+
+function sfxFinalMC() {
+  if (!finalMCSound) return;
+
+  if (finalMCSound.isPlaying()) {
+    finalMCSound.stop();
+  }
+  finalMCSound.play();
 }
 
 function sfxL2MC1() {
@@ -725,6 +855,16 @@ function sfxBubblePickup() {
   bubblePickupSound.play();
 }
 
+function sfxBump() {
+  if (!bumpSound) return;
+
+  if (bumpSound.isPlaying()) {
+    bumpSound.stop();
+  }
+  bumpSound.setVolume(0.18);
+  bumpSound.play();
+}
+
 // Stops background music and resets it to the beginning
 function stopMusic() {
   if (bgMusic && (bgMusic.isPlaying() || bgMusic.isPaused())) {
@@ -741,6 +881,9 @@ function stopMusic() {
     (bgMusicSaturn.isPlaying() || bgMusicSaturn.isPaused())
   ) {
     bgMusicSaturn.stop();
+  }
+  if (finalMCSound && (finalMCSound.isPlaying() || finalMCSound.isPaused())) {
+    finalMCSound.stop();
   }
   currentBgMusic = null;
 }
@@ -801,6 +944,12 @@ function setup() {
   for (let img of rockImages) {
     cacheObstacleAlphaMask(img);
   }
+  cacheObstacleAlphaMask(imgDefaultPose);
+  cacheObstacleAlphaMask(imgBackupPose);
+  cacheObstacleAlphaMask(imgAlien);
+  cacheObstacleAlphaMask(imgCloud1);
+  cacheObstacleAlphaMask(imgCloud2);
+  cacheObstacleAlphaMask(imgCrystalWall);
 
   for (let i = 0; i < 50; i++) {
     stars.push({ x: random(width), y: random(height) });
@@ -829,14 +978,59 @@ function cacheObstacleAlphaMask(img) {
   });
 }
 
-function obstaclePixelIsOpaqueAtWorld(o, worldX, worldY) {
-  if (!o || !o.img || o.w <= 0 || o.h <= 0) return false;
+function getAstronautBounds() {
+  return {
+    x: astronautX,
+    y: astronautY,
+    w: ASTRONAUT_COLLISION_W,
+    h: ASTRONAUT_COLLISION_H,
+  };
+}
 
-  let mask = obstacleAlphaMasks.get(o.img);
+function getAstronautCenter() {
+  const b = getAstronautBounds();
+  return {
+    x: b.x + b.w / 2,
+    y: b.y + b.h / 2,
+  };
+}
+
+function getActiveAstronautImage() {
+  if (
+    currentMission === 3 &&
+    activeEffect === "thrusterFailure" &&
+    imgBackupPose
+  ) {
+    return imgBackupPose;
+  }
+  return imgDefaultPose;
+}
+
+function getActiveAstronautDrawSize(img) {
+  if (!img || !img.width || !img.height) {
+    return { w: ASTRONAUT_DRAW_W, h: ASTRONAUT_DRAW_H };
+  }
+
+  const maxW =
+    img === imgBackupPose ? ASTRONAUT_DRAW_W * 1.5 : ASTRONAUT_DRAW_W;
+  const maxH =
+    img === imgBackupPose ? ASTRONAUT_DRAW_H * 1.5 : ASTRONAUT_DRAW_H;
+  const scale = min(maxW / img.width, maxH / img.height);
+  return {
+    w: img.width * scale,
+    h: img.height * scale,
+  };
+}
+
+function spritePixelIsOpaqueAtWorld(img, x, y, w, h, worldX, worldY) {
+  if (!img || w <= 0 || h <= 0) return false;
+
+  cacheObstacleAlphaMask(img);
+  let mask = obstacleAlphaMasks.get(img);
   if (!mask) return false;
 
-  let u = floor(((worldX - o.x) / o.w) * mask.width);
-  let v = floor(((worldY - o.y) / o.h) * mask.height);
+  let u = floor(((worldX - x) / w) * mask.width);
+  let v = floor(((worldY - y) / h) * mask.height);
 
   if (u < 0 || u >= mask.width || v < 0 || v >= mask.height) return false;
 
@@ -844,17 +1038,48 @@ function obstaclePixelIsOpaqueAtWorld(o, worldX, worldY) {
   return a >= OBSTACLE_ALPHA_HIT_THRESHOLD;
 }
 
-function obstacleHitAstronaut(o) {
-  // Broad phase first: reject quickly when rectangles do not overlap.
-  let ax1 = astronautX;
-  let ay1 = astronautY;
-  let ax2 = astronautX + 50;
-  let ay2 = astronautY + 80;
+function getAirSupplyHitAmount() {
+  // Passive suit leak drains roughly one point per second.
+  const passiveDrainByFinish = startingDistance / DISTANCE_DRAIN_PER_SECOND;
+  const availableForHits = max(0, 100 - passiveDrainByFinish);
+  return (availableForHits / TARGET_HITS_PER_MISSION) * AIR_HIT_SEVERITY_MULT;
+}
 
-  let ox1 = o.x;
-  let oy1 = o.y;
-  let ox2 = o.x + o.w;
-  let oy2 = o.y + o.h;
+function getObstacleCollisionSprite(o) {
+  if (!o) return null;
+
+  if (o.type === "alien") {
+    return { img: imgAlien, x: o.x, y: o.y, w: o.w, h: o.h };
+  }
+
+  if (o.type === "spike" || o.type === "borderSpike") {
+    return { img: imgCrystalWall, x: o.x, y: o.y, w: o.w, h: o.h };
+  }
+
+  if (o.type === "cloud") {
+    return { img: o.img, x: o.x, y: o.y, w: o.w, h: o.h };
+  }
+
+  return { img: o.img, x: o.x, y: o.y, w: o.w, h: o.h };
+}
+
+function obstacleHitAstronaut(o) {
+  const obstacleSprite = getObstacleCollisionSprite(o);
+  if (!obstacleSprite || !obstacleSprite.img) return false;
+  const astronautImg = getActiveAstronautImage();
+  const astronautDrawSize = getActiveAstronautDrawSize(astronautImg);
+
+  // Broad phase first: reject quickly when rectangles do not overlap.
+  const a = getAstronautBounds();
+  let ax1 = a.x;
+  let ay1 = a.y;
+  let ax2 = a.x + a.w;
+  let ay2 = a.y + a.h;
+
+  let ox1 = obstacleSprite.x;
+  let oy1 = obstacleSprite.y;
+  let ox2 = obstacleSprite.x + obstacleSprite.w;
+  let oy2 = obstacleSprite.y + obstacleSprite.h;
 
   let left = max(ax1, ox1);
   let right = min(ax2, ox2);
@@ -863,27 +1088,7 @@ function obstacleHitAstronaut(o) {
 
   if (left >= right || top >= bottom) return false;
 
-  if (o.type === "alien" || o.type === "spike" || o.type === "borderSpike") {
-    return true;
-  }
-
-  if (o.type === "cloud") {
-    for (let lobe of o.lobes) {
-      let cx = o.x + lobe.cx;
-      let cy = o.y + lobe.cy;
-      let closestX = constrain(cx, ax1, ax2);
-      let closestY = constrain(cy, ay1, ay2);
-      let dx = cx - closestX;
-      let dy = cy - closestY;
-
-      if (dx * dx + dy * dy <= lobe.r * lobe.r) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // Narrow phase: sample only the overlap region and require opaque obstacle pixels.
+  // Narrow phase: sample the overlap and require opaque pixels on BOTH sprites.
   let sampleStep = 2;
   let startX = floor(left);
   let endX = ceil(right);
@@ -892,7 +1097,26 @@ function obstacleHitAstronaut(o) {
 
   for (let y = startY; y <= endY; y += sampleStep) {
     for (let x = startX; x <= endX; x += sampleStep) {
-      if (obstaclePixelIsOpaqueAtWorld(o, x, y)) {
+      if (
+        spritePixelIsOpaqueAtWorld(
+          astronautImg,
+          a.x,
+          a.y,
+          astronautDrawSize.w,
+          astronautDrawSize.h,
+          x,
+          y,
+        ) &&
+        spritePixelIsOpaqueAtWorld(
+          obstacleSprite.img,
+          obstacleSprite.x,
+          obstacleSprite.y,
+          obstacleSprite.w,
+          obstacleSprite.h,
+          x,
+          y,
+        )
+      ) {
         return true;
       }
     }
@@ -912,8 +1136,9 @@ function spawnAlienProjectile(alien) {
 
   const sx = alien.x + alien.w * 0.2;
   const sy = alien.y + alien.h * 0.35;
-  const tx = astronautX + 25;
-  const ty = astronautY + 40;
+  const astronautCenter = getAstronautCenter();
+  const tx = astronautCenter.x;
+  const ty = astronautCenter.y;
   let dx = tx - sx;
   let dy = ty - sy;
   let mag = sqrt(dx * dx + dy * dy);
@@ -932,15 +1157,32 @@ function spawnAlienProjectile(alien) {
 
 function spawnBorderCrystalShard(borderSpike) {
   if (!borderSpike || borderSpike.type !== "borderSpike") return;
+  if (borderSpike.edge !== "top") return;
 
-  const sx = random(borderSpike.x + 8, borderSpike.x + borderSpike.w - 8);
+  const hasActiveCrystalShard = alienProjectiles.some(
+    (p) => p.kind === "crystalShard",
+  );
+  if (hasActiveCrystalShard) return;
+
+  const spawnMinX = max(20, borderSpike.x + 6);
+  const spawnMaxX = min(width - 20, borderSpike.x + borderSpike.w - 6);
+  if (spawnMinX >= spawnMaxX) return;
+
+  const sx = random(spawnMinX, spawnMaxX);
   const sy = borderSpike.y + borderSpike.h * 0.55;
+  const astronautCenter = getAstronautCenter();
+  const tx = astronautCenter.x;
+  const ty = astronautCenter.y;
+  let dx = tx - sx;
+  let dy = ty - sy;
+  let mag = sqrt(dx * dx + dy * dy);
+  if (mag === 0) mag = 1;
 
   alienProjectiles.push({
     x: sx,
     y: sy,
-    vx: random(-0.8, 0.6),
-    vy: random(3.6, 5.2),
+    vx: (dx / mag) * CRYSTAL_SHARD_SPEED,
+    vy: (dy / mag) * CRYSTAL_SHARD_SPEED,
     r: CRYSTAL_SHARD_RADIUS,
     deflected: false,
     kind: "crystalShard",
@@ -948,8 +1190,10 @@ function spawnBorderCrystalShard(borderSpike) {
 }
 
 function drawAlienProjectiles() {
-  const astronautCenterX = astronautX + 25;
-  const astronautCenterY = astronautY + 40;
+  const astronautCenter = getAstronautCenter();
+  const astronautBounds = getAstronautBounds();
+  const astronautCenterX = astronautCenter.x;
+  const astronautCenterY = astronautCenter.y;
 
   for (let i = alienProjectiles.length - 1; i >= 0; i--) {
     let p = alienProjectiles[i];
@@ -960,12 +1204,16 @@ function drawAlienProjectiles() {
     translate(p.x, p.y);
 
     if (p.angle === undefined) {
-        p.angle = 0;
+      p.angle = 0;
     }
     p.angle += 0.15;
     rotate(p.angle);
 
-    image(imgCrystalRock, 0, 0, 35, 35);
+    const projectileImg =
+      p.kind === "crystalShard" ? imgPurpleSmallCrystal : imgCrystalRock;
+    const projectileSize =
+      p.kind === "crystalShard" ? 31 : ALIEN_ROCK_DRAW_SIZE;
+    image(projectileImg, 0, 0, projectileSize, projectileSize);
 
     pop();
 
@@ -981,16 +1229,25 @@ function drawAlienProjectiles() {
           p.deflected = true;
           p.vx = abs(p.vx) + 0.8;
           p.vy *= -0.35;
+          sfxBump();
         }
       }
 
       if (!p.deflected) {
-        const closestX = constrain(p.x, astronautX, astronautX + 50);
-        const closestY = constrain(p.y, astronautY, astronautY + 80);
+        const closestX = constrain(
+          p.x,
+          astronautBounds.x,
+          astronautBounds.x + astronautBounds.w,
+        );
+        const closestY = constrain(
+          p.y,
+          astronautBounds.y,
+          astronautBounds.y + astronautBounds.h,
+        );
         const hitDx = p.x - closestX;
         const hitDy = p.y - closestY;
         if (hitDx * hitDx + hitDy * hitDy <= p.r * p.r) {
-          airSupply -= AIR_SUPPLY_STEP;
+          airSupply -= getAirSupplyHitAmount();
           sfxHit();
           blinkFramesLeft = BLINK_TOGGLES * BLINK_TOGGLE_EVERY;
           hitCooldownFrames = 20;
@@ -1015,6 +1272,8 @@ function spawnAirBubble() {
 }
 
 function drawAirBubbles() {
+  const astronautBounds = getAstronautBounds();
+
   for (let i = airBubbles.length - 1; i >= 0; i--) {
     const b = airBubbles[i];
 
@@ -1029,12 +1288,20 @@ function drawAirBubbles() {
     if (!gameplayFrozen) {
       b.x -= gameSpeed * AIR_BUBBLE_SPEED_MULT;
 
-      const closestX = constrain(b.x, astronautX, astronautX + 50);
-      const closestY = constrain(b.y, astronautY, astronautY + 80);
+      const closestX = constrain(
+        b.x,
+        astronautBounds.x,
+        astronautBounds.x + astronautBounds.w,
+      );
+      const closestY = constrain(
+        b.y,
+        astronautBounds.y,
+        astronautBounds.y + astronautBounds.h,
+      );
       const dx = b.x - closestX;
       const dy = b.y - closestY;
       if (dx * dx + dy * dy <= b.r * b.r) {
-        airSupply = min(100, airSupply + AIR_SUPPLY_STEP);
+        airSupply = min(100, airSupply + getAirSupplyHitAmount());
         sfxBubblePickup();
         airBubbles.splice(i, 1);
         continue;
@@ -1076,7 +1343,7 @@ function spawnObstacle(xOffset = 0) {
   }
 
   if (currentMission === 2) {
-    if (random() < 0.35) {
+    if (random() < 0.45) {
       obstacles.push({
         x: width + 20 + xOffset,
         y: ALIEN_Y,
@@ -1089,89 +1356,48 @@ function spawnObstacle(xOffset = 0) {
           floor(random(ALIEN_THROW_MIN_FRAMES, ALIEN_THROW_MAX_FRAMES)),
         hasHitAstronaut: false,
       });
-      return;
     }
-    let cloudY = random(70, 400);
-
-    obstacles.push({
-      x: width + 20 + xOffset,
-      y: cloudY,
-      w: 200,
-      h: 130,
-      img: random([imgCloud1, imgCloud2]),
-      type: "cloud",
-      lobes: [
-        { cx: w * 0.24, cy: h * 0.48, r: h * 0.24 },
-        { cx: w * 0.43, cy: h * 0.34, r: h * 0.28 },
-        { cx: w * 0.63, cy: h * 0.32, r: h * 0.26 },
-        { cx: w * 0.81, cy: h * 0.46, r: h * 0.22 },
-      ],
-      hasHitAstronaut: false,
-    });
     return;
   }
 
   if (currentMission === 3) {
-    if (random() < 0.58) {
-      const edge = random() < 0.5 ? "top" : "bottom";
-      const clusterCount = floor(random(3, 7));
-      const borderGapMin = 14;
-      const groundTopY = 500;
-      let clusterX = width + 20 + xOffset;
+    const edge = random() < 0.5 ? "top" : "bottom";
+    const clusterCount = floor(random(3, 7));
+    const borderGapMin = 14;
+    const groundTopY = 500;
+    let clusterX = width + 20 + xOffset;
 
-      for (let i = 0; i < clusterCount; i++) {
-        const borderW = random(52, 108);
-        const borderH = random(26, 86);
-        let spawnX = clusterX;
+    for (let i = 0; i < clusterCount; i++) {
+      const borderW = random(82, 152);
+      const borderH = random(52, 124);
+      let spawnX = clusterX;
 
-        // Keep border crystals from overlapping each other.
-        for (let existing of obstacles) {
-          if (existing.type !== "borderSpike" || existing.edge !== edge)
-            continue;
+      // Keep border crystals from overlapping each other.
+      for (let existing of obstacles) {
+        if (existing.type !== "borderSpike" || existing.edge !== edge) continue;
 
-          const overlapsX =
-            spawnX < existing.x + existing.w + borderGapMin &&
-            spawnX + borderW + borderGapMin > existing.x;
-          if (overlapsX) {
-            spawnX = existing.x + existing.w + borderGapMin;
-          }
+        const overlapsX =
+          spawnX < existing.x + existing.w + borderGapMin &&
+          spawnX + borderW + borderGapMin > existing.x;
+        if (overlapsX) {
+          spawnX = existing.x + existing.w + borderGapMin;
         }
-
-        obstacles.push({
-          x: spawnX,
-          y: edge === "top" ? 0 : groundTopY - borderH,
-          w: borderW,
-          h: borderH,
-          type: "borderSpike",
-          edge,
-          hasHitAstronaut: false,
-        });
-
-        clusterX = spawnX + borderW + random(12, 34);
       }
-      return;
-    }
-
-    const spikeBaseX = width + 20 + xOffset;
-    const spikeClusterCount = random() < 0.72 ? 2 : 3;
-
-    let spikeX = spikeBaseX;
-    for (let i = 0; i < spikeClusterCount; i++) {
-      const spikeW = random(30, 48);
-      const spikeH = random(36, 64);
-      const middleThirdTop = height / 3;
-      const middleThirdBottom = (height * 2) / 3;
 
       obstacles.push({
-        x: spikeX,
-        y: random(middleThirdTop, middleThirdBottom - spikeH),
-        w: spikeW,
-        h: spikeH,
-        type: "spike",
+        x: spawnX,
+        y:
+          edge === "top"
+            ? -BORDER_CRYSTAL_EDGE_OVERLAP
+            : groundTopY - borderH + BORDER_CRYSTAL_EDGE_OVERLAP,
+        w: borderW,
+        h: borderH,
+        type: "borderSpike",
+        edge,
         hasHitAstronaut: false,
       });
 
-      spikeX += random(52, 88);
+      clusterX = spawnX + borderW + random(12, 34);
     }
     return;
   }
@@ -1204,6 +1430,56 @@ function clearMissionObjects() {
   airBubbles = [];
   airPulses = [];
   stardustParticles = [];
+  stardustDustParticles = [];
+  triggeredStardustSourceIds.clear();
+}
+
+function spawnLevel3MiddleCrystal() {
+  const spikeW = random(40, 62);
+  const spikeH = random(50, 84);
+  const bandCount = LEVEL3_MIDDLE_CRYSTAL_BANDS;
+  const bandChoices = [];
+
+  for (let band = 0; band < bandCount; band++) {
+    if (band !== level3LastMiddleCrystalBand) {
+      bandChoices.push(band);
+    }
+  }
+
+  const chosenBand = random(bandChoices);
+  level3LastMiddleCrystalBand = chosenBand;
+
+  const bandTop = height * 0.2;
+  const bandBottom = height * 0.8 - spikeH;
+  const usableHeight = max(1, bandBottom - bandTop);
+  const bandHeight = usableHeight / bandCount;
+  const yMin = bandTop + chosenBand * bandHeight;
+  const yMax = yMin + bandHeight;
+
+  obstacles.push({
+    x: width + 24,
+    y: random(yMin, yMax),
+    w: spikeW,
+    h: spikeH,
+    type: "spike",
+    hasHitAstronaut: false,
+  });
+}
+
+function spawnLevel2Cloud() {
+  const cloudW = 200;
+  const cloudH = 130;
+  const cloudY = random(0, 500 - cloudH);
+
+  obstacles.push({
+    x: width + 24,
+    y: cloudY,
+    w: cloudW,
+    h: cloudH,
+    img: random([imgCloud1, imgCloud2]),
+    type: "cloud",
+    hasHitAstronaut: false,
+  });
 }
 
 // =====================
@@ -1228,6 +1504,12 @@ function draw() {
     return;
   }
 
+  if (gameState === "finale") {
+    drawFinaleScreen();
+    if (cheatPanelVisible) drawCheatPanel();
+    return;
+  }
+
   if (gameState === "lose") {
     drawLoseScreen();
     if (cheatPanelVisible) drawCheatPanel();
@@ -1242,15 +1524,9 @@ function draw() {
   updateAstronaut();
   drawAirPulses();
   drawObstacles();
+  drawLevel3GroundForeground();
   drawAlienProjectiles();
   drawAirBubbles();
-  drawEffectHUD();
-
-  if (activeEffect && millis() - activeEffectStartMs > ACTIVE_EFFECT_DURATION_MS) {
-  activeEffect = null;
-  statusText = "STABLE";
-  spinAngle = 0;
-}
 
   // Keep the suit leak visual active even while gameplay is frozen.
   if (millis() - lastAirDrain > 1000) {
@@ -1266,6 +1542,13 @@ function draw() {
     distance -= DISTANCE_DRAIN_PER_SECOND * (deltaTime / 1000);
     distance = max(0, distance);
 
+    if (currentMission === 3 && distance <= SPAWN_CUTOFF_DISTANCE) {
+      // Ensure nothing new can enter from the right after the 250m cutoff.
+      obstacles = obstacles.filter((o) => o.x < width);
+      stardustParticles = stardustParticles.filter((d) => d.x < width);
+      airBubbles = airBubbles.filter((b) => b.x < width);
+    }
+
     const baseVisible = baseRevealX !== null && baseRevealX <= width / 2 + 180;
 
     // Once the base starts appearing on screen, clear hazards and pickups.
@@ -1280,47 +1563,138 @@ function draw() {
       removedFinalTwoObstacles = true;
     }
 
-    if (
-      currentMission >= 2 &&
-      distance > NO_CLOUD_OR_STARDUST_DISTANCE &&
-      level2AirBubblesSpawned < LEVEL2_TOTAL_AIR_BUBBLES
-    ) {
-      const triggerDistance =
-        LEVEL2_AIR_BUBBLE_TRIGGERS[level2AirBubblesSpawned];
-      if (distance <= triggerDistance) {
-        spawnAirBubble();
-        level2AirBubblesSpawned++;
+    if (currentMission >= 2 && distance > SPAWN_CUTOFF_DISTANCE) {
+      const missionAirBubbleTriggers =
+        currentMission === 3
+          ? LEVEL3_AIR_BUBBLE_TRIGGERS
+          : LEVEL2_AIR_BUBBLE_TRIGGERS;
+
+      if (level2AirBubblesSpawned < missionAirBubbleTriggers.length) {
+        const triggerDistance =
+          missionAirBubbleTriggers[level2AirBubblesSpawned];
+        if (distance <= triggerDistance) {
+          spawnAirBubble();
+          level2AirBubblesSpawned++;
+        }
       }
     }
 
-    // Add one extra obstacle to each spawn wave every 400m traveled.
+    // Add one extra obstacle to each spawn wave at mission-specific distance steps.
+    const obstacleIncreaseStep = currentMission === 3 ? 300 : 400;
     let distanceTravelled = startingDistance - distance;
     if (distanceTravelled >= nextObstacleIncreaseAt) {
       obstaclesPerWave++;
-      nextObstacleIncreaseAt += 400;
+      nextObstacleIncreaseAt += obstacleIncreaseStep;
+      obstacleInterval = max(80, obstacleInterval - 8);
+    }
+
+    const spawnWindowOpen =
+      distance > NO_CLOUD_OR_STARDUST_DISTANCE &&
+      !baseVisible &&
+      distance > BASE_REVEAL_DISTANCE &&
+      distance > SPAWN_CUTOFF_DISTANCE;
+
+    if (currentMission === 2 && spawnWindowOpen) {
+      const progressPct = constrain(distanceTravelled / startingDistance, 0, 1);
+      const cloudIntervalMs = lerp(
+        LEVEL2_CLOUD_START_INTERVAL_MS,
+        LEVEL2_CLOUD_END_INTERVAL_MS,
+        progressPct,
+      );
+      level2CloudTimerMs += deltaTime;
+
+      while (level2CloudTimerMs >= cloudIntervalMs) {
+        spawnLevel2Cloud();
+        level2CloudTimerMs -= cloudIntervalMs;
+      }
+    }
+
+    if (currentMission === 3 && spawnWindowOpen) {
+      const progressPct = constrain(distanceTravelled / startingDistance, 0, 1);
+      const middleCrystalIntervalMs = lerp(
+        LEVEL3_MIDDLE_CRYSTAL_START_INTERVAL_MS,
+        LEVEL3_MIDDLE_CRYSTAL_END_INTERVAL_MS,
+        progressPct,
+      );
+      level3MiddleCrystalTimerMs += deltaTime;
+
+      while (level3MiddleCrystalTimerMs >= middleCrystalIntervalMs) {
+        spawnLevel3MiddleCrystal();
+        level3MiddleCrystalTimerMs -= middleCrystalIntervalMs;
+      }
     }
 
     // Spawn obstacles on a timer
     obstacleTimer++;
-    if (
-      obstacleTimer >= obstacleInterval &&
-      distance > NO_CLOUD_OR_STARDUST_DISTANCE &&
-      !baseVisible &&
-      distance > BASE_REVEAL_DISTANCE &&
-      distance > SPAWN_CUTOFF_DISTANCE
-    ) {
+    if (obstacleTimer >= obstacleInterval && spawnWindowOpen) {
       for (let i = 0; i < obstaclesPerWave; i++) {
         spawnObstacle(i * 120);
       }
       obstacleTimer = 0;
-      // Slightly randomise next interval so it doesn't feel robotic
-      obstacleInterval = floor(random(90, 160));
+      // Randomise with a gradual density boost as 400m milestones add waves.
+      const waveBoost = max(0, obstaclesPerWave - 1);
+      const nextIntervalMin = max(66, 90 - waveBoost * 4);
+      const nextIntervalMax = max(116, 160 - waveBoost * 5);
+      obstacleInterval = floor(random(nextIntervalMin, nextIntervalMax));
     }
 
     stardustTimer++;
-    if (
+    const stardustUnlocked = distanceTravelled >= 150;
+    const stardustWhooshLeadDistance = DISTANCE_DRAIN_PER_SECOND * 1.5;
+
+    if (currentMission === 1 && spawnWindowOpen) {
+      const nextLevel1StardustAt =
+        startingDistance - 250 * (stardustSpawnCount + 1);
+      const nextLevel1StardustWhooshAt =
+        nextLevel1StardustAt + stardustWhooshLeadDistance;
+      if (
+        stardustUnlocked &&
+        stardustSpawnCount < 4 &&
+        stardustWhooshCueCount === stardustSpawnCount &&
+        nextLevel1StardustAt > STARDUST_WHOOSH_MIN_SPAWN_DISTANCE &&
+        distance <= nextLevel1StardustWhooshAt
+      ) {
+        sfxStardustWoosh();
+        stardustWhooshCueCount++;
+      }
+
+      if (
+        stardustUnlocked &&
+        stardustSpawnCount < 4 &&
+        distance <= nextLevel1StardustAt
+      ) {
+        spawnStardust();
+      }
+    } else if (
+      (currentMission === 2 || currentMission === 3) &&
+      !baseVisible &&
+      distance >= SPAWN_CUTOFF_DISTANCE &&
+      stardustUnlocked
+    ) {
+      const missionStardustTarget = currentMission === 2 ? 6 : 8;
+      while (stardustSpawnCount < missionStardustTarget) {
+        const nextMissionStardustAt =
+          startingDistance - 250 * (stardustSpawnCount + 1);
+        const nextMissionStardustWhooshAt =
+          nextMissionStardustAt + stardustWhooshLeadDistance;
+        if (
+          stardustWhooshCueCount === stardustSpawnCount &&
+          nextMissionStardustAt > STARDUST_WHOOSH_MIN_SPAWN_DISTANCE &&
+          distance <= nextMissionStardustWhooshAt
+        ) {
+          sfxStardustWoosh();
+          stardustWhooshCueCount++;
+        }
+        if (distance <= nextMissionStardustAt) {
+          spawnStardust();
+        } else {
+          break;
+        }
+      }
+    } else if (
       stardustTimer >= stardustInterval &&
-      distance > NO_CLOUD_OR_STARDUST_DISTANCE
+      spawnWindowOpen &&
+      stardustUnlocked
     ) {
       spawnStardust();
       stardustTimer = 0;
@@ -1525,7 +1899,12 @@ function draw() {
       justInTimeMessageStartMs = millis();
     }
 
-    const touchdownMessage = JUST_IN_TIME_MESSAGE;
+    const touchdownMessage =
+      currentMission === 2
+        ? LEVEL2_ENDING_MESSAGE
+        : currentMission === 3
+          ? LEVEL3_ENDING_MESSAGE
+          : JUST_IN_TIME_MESSAGE;
 
     const elapsedMs = millis() - justInTimeMessageStartMs;
     let charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
@@ -1556,10 +1935,10 @@ function draw() {
 
       if (fadePct >= 1) {
         if (currentMission === 3) {
-          startLevel3BaseEntryAnimation();
           justInTimeMessageStartMs = 0;
           touchdownWinFadeActive = false;
           touchdownWinFadeStartMs = 0;
+          enterFinaleScreen();
         } else {
           gameState = "win";
           gameplayFrozen = false;
@@ -2254,37 +2633,18 @@ function draw() {
     touchdownWinFadeActive = false;
     touchdownWinFadeStartMs = 0;
     if (!playedWinCue) {
-      sfxMC18();
+      if (currentMission === 2) {
+        sfxW2MC();
+      } else if (currentMission === 3) {
+        sfxW3MC();
+      } else {
+        sfxMC18();
+      }
       playedWinCue = true;
     }
     lastAirDrain = millis();
     return;
   }
-}
-
-// =====================
-// PLAYER
-// =====================
-function startLevel3BaseEntryAnimation() {
-  if (currentMission !== 3 || level3EntryAnimationActive) return;
-
-  level3EntryAnimationActive = true;
-  level3EntryAnimationPhase = "walk";
-  level3EntryAnimationStartMs = millis();
-
-  const baseCenterX = baseRevealX !== null ? baseRevealX : width / 2;
-  const baseLeftEdge = baseCenterX - 220;
-  level3EntryWalkTargetX = constrain(
-    baseLeftEdge - 90,
-    astronautX + 20,
-    width - 80,
-  );
-  level3EntryJumpTargetX = constrain(
-    baseCenterX + 90,
-    level3EntryWalkTargetX + 20,
-    width - 20,
-  );
-  level3EntryBaseY = 392;
 }
 
 function updateAstronaut() {
@@ -2298,40 +2658,9 @@ function updateAstronaut() {
     effectiveSpeed *= SLOW_MULT; // movement is sluggish
   }
 
-  if (currentMission === 3 && level3EntryAnimationActive) {
-    if (level3EntryAnimationPhase === "walk") {
-      astronautX = min(astronautX + 3.2, level3EntryWalkTargetX);
-      const walkBob = sin(frameCount * 0.24) * 2.6;
-      astronautY = constrain(level3EntryBaseY + walkBob, 350, 420);
-
-      if (astronautX >= level3EntryWalkTargetX) {
-        level3EntryAnimationPhase = "jump";
-        level3EntryAnimationStartMs = millis();
-      }
-    } else {
-      const jumpElapsedMs = millis() - level3EntryAnimationStartMs;
-      const jumpPct = constrain(jumpElapsedMs / 700, 0, 1);
-      const jumpArc = sin(jumpPct * PI) * 72;
-      astronautX = lerp(
-        level3EntryWalkTargetX,
-        level3EntryJumpTargetX,
-        jumpPct,
-      );
-      astronautY = constrain(level3EntryBaseY - jumpArc, 300, 420);
-
-      if (jumpPct >= 1) {
-        level3EntryAnimationActive = false;
-        level3EntryAnimationPhase = "walk";
-        gameState = "win";
-        gameplayFrozen = false;
-        justInTimeMessageStartMs = 0;
-        touchdownWinFadeActive = false;
-        touchdownWinFadeStartMs = 0;
-      }
-    }
-  } else if (!gameplayFrozen) {
+  if (!gameplayFrozen) {
     if (activeEffect === "thrusterFailure") {
-      if (mouseIsPressed) {
+      if (currentMission === 3 && keyIsDown(32)) {
         astronautY -= effectiveSpeed;
       } else {
         astronautY += effectiveSpeed;
@@ -2341,20 +2670,20 @@ function updateAstronaut() {
       if (keyIsDown(83)) astronautY += effectiveSpeed;
     }
 
-    astronautY = constrain(astronautY, 0, 420);
+    astronautY = constrain(astronautY, 0, 500 - ASTRONAUT_COLLISION_H);
 
     // Advance spin angle each frame while spinning
     if (activeEffect === "spin") {
       spinAngle += SPIN_RATE;
     }
   } else if (level3TrackpadControlsReady()) {
-    if (mouseIsPressed) {
+    if (keyIsDown(32)) {
       astronautY -= effectiveSpeed;
     } else {
       astronautY += effectiveSpeed;
     }
 
-    astronautY = constrain(astronautY, 0, 420);
+    astronautY = constrain(astronautY, 0, 500 - ASTRONAUT_COLLISION_H);
   } else if (thrusterControlPromptActive) {
     if (keyIsDown(87)) {
       astronautY -= effectiveSpeed;
@@ -2365,13 +2694,13 @@ function updateAstronaut() {
       thrusterDownPressed = true;
     }
 
-    astronautY = constrain(astronautY, 0, 420);
+    astronautY = constrain(astronautY, 0, 500 - ASTRONAUT_COLLISION_H);
   } else {
     // While frozen, keep a gentle idle bob so the astronaut feels alive.
     astronautY = constrain(
       frozenAstronautBaseY + sin(frameCount * 0.02) * 8,
       0,
-      420,
+      500 - ASTRONAUT_COLLISION_H,
     );
   }
 
@@ -2386,28 +2715,44 @@ function updateAstronaut() {
   }
 
   if (shouldDrawAstronaut) {
-    let aw = 75,
-      ah = 110;
-    const astronautCenterX = astronautX + 25;
-    const astronautCenterY = astronautY + 40;
+    const astronautImg = getActiveAstronautImage();
+    const astronautDrawSize = getActiveAstronautDrawSize(astronautImg);
+    const aw = astronautDrawSize.w;
+    const ah = astronautDrawSize.h;
+    const astronautCenter = getAstronautCenter();
+    const astronautCenterX = astronautCenter.x;
+    const astronautCenterY = astronautCenter.y;
 
     if (activeEffect === "spin") {
       push();
       translate(astronautCenterX, astronautCenterY);
       rotate(spinAngle);
-      image(imgDefaultPose, 0, 0, aw, ah);
+      image(astronautImg, 0, 0, aw, ah);
       pop();
     } else {
-      image(imgDefaultPose, astronautCenterX, astronautCenterY, aw, ah);
+      image(astronautImg, astronautCenterX, astronautCenterY, aw, ah);
     }
 
-    if (isShieldActive()) {
+    const shieldBlinkActive = millis() < shieldBlinkUntilMs;
+    const shieldBlinkVisible =
+      shieldBlinkActive &&
+      floor((shieldBlinkUntilMs - millis()) / SHIELD_BLINK_TOGGLE_MS) % 2 === 0;
+
+    if (isShieldActive() || shieldBlinkVisible) {
       push();
       ellipseMode(CENTER);
       noStroke();
-      fill(80, 170, 255, 35);
+      if (shieldBlinkActive) {
+        fill(255, 145, 40, 45);
+      } else {
+        fill(80, 170, 255, 35);
+      }
       circle(astronautCenterX, astronautCenterY, 130);
-      stroke(120, 200, 255, 150);
+      if (shieldBlinkActive) {
+        stroke(255, 145, 40, 185);
+      } else {
+        stroke(120, 200, 255, 150);
+      }
       strokeWeight(4);
       noFill();
       circle(astronautCenterX, astronautCenterY, 130);
@@ -2537,6 +2882,17 @@ function drawMars() {
   rect(0, 500, width, 8);
 }
 
+function drawLevel3GroundForeground() {
+  if (currentMission !== 3) return;
+
+  noStroke();
+  fill(48, 24, 86);
+  rect(0, 500, width, 100);
+
+  fill(96, 58, 150, 80);
+  rect(0, 500, width, 8);
+}
+
 // =====================
 // OBSTACLES
 // =====================
@@ -2574,31 +2930,26 @@ function drawObstacles() {
 
     if (o.type === "cloud") {
       // Toxic cloud cluster for Level 2+.
-      image(
-        o.img,
-        o.x + o.w/2,
-        o.y + o.h/2,
-        o.w,
-        o.h
-      );
+      tint(120, 235, 225, 170);
+      image(o.img, o.x + o.w / 2, o.y + o.h / 2, o.w, o.h);
+      noTint();
     } else if (o.type === "spike") {
       // Level 3 hazards: inverted crystal-like triangles.
-      image(imgCrystalWall, o.x, o.y, o.w, o.h);
+      image(imgCrystalWall, o.x + o.w / 2, o.y + o.h / 2, o.w, o.h);
     } else if (o.type === "borderSpike") {
       // Occasional large border-attached crystals for Level 3.
-      image(imgCrystalWall, o.x, o.y, o.w, o.h);
-
+      push();
+      translate(o.x + o.w / 2, o.y + o.h / 2);
       if (o.edge === "top") {
-        image(imgCrystalWall, o.x, o.y, o.w, o.h);
-
-      } else {
-        image(imgCrystalWall, o.x, o.y, o.w, o.h);
-
+        rotate(PI);
       }
+      image(imgCrystalWall, 0, 0, o.w, o.h);
+      pop();
 
       if (
         !gameplayFrozen &&
         currentMission === 3 &&
+        distance > SPAWN_CUTOFF_DISTANCE &&
         o.edge === "top" &&
         random() < BORDER_CRYSTAL_DROP_CHANCE
       ) {
@@ -2606,13 +2957,7 @@ function drawObstacles() {
       }
     } else if (o.type === "alien") {
       // Ground aliens for Level 2 that patrol left.
-      image(
-        imgAlien,
-        o.x + o.w/2,
-        o.y + o.h/2,
-        45,
-        45
-      );
+      image(imgAlien, o.x + o.w / 2, o.y + o.h / 2, o.w, o.h);
 
       // Tiny leg animation to suggest walking.
       const stepOffset = frameCount % 20 < 10 ? 0 : 2;
@@ -2623,6 +2968,7 @@ function drawObstacles() {
       if (
         !gameplayFrozen &&
         currentMission >= 2 &&
+        distance > SPAWN_CUTOFF_DISTANCE &&
         !o.hasThrown &&
         o.x + o.w / 2 >= width / 2 &&
         o.nextThrowAt !== undefined &&
@@ -2642,7 +2988,9 @@ function drawObstacles() {
       o.x -= obstacleSpeed;
 
       const hasFullyLeftScreen =
-        o.type === "borderSpike" ? o.x + o.w < 0 : o.x < -100;
+        o.type === "borderSpike" || o.type === "cloud"
+          ? o.x + o.w < 0
+          : o.x < -100;
       if (hasFullyLeftScreen) {
         obstacles.splice(i, 1);
         continue;
@@ -2651,7 +2999,7 @@ function drawObstacles() {
       // Collision
       let hit = obstacleHitAstronaut(o);
       if (hit && !o.hasHitAstronaut) {
-        airSupply -= AIR_SUPPLY_STEP;
+        airSupply -= getAirSupplyHitAmount();
         o.hasHitAstronaut = true;
         sfxHit();
         blinkFramesLeft = BLINK_TOGGLES * BLINK_TOGGLE_EVERY;
@@ -2796,7 +3144,7 @@ function drawLoseScreen() {
     circle(s.x, s.y, 2);
   }
 
-  drawImageFitCenter(imgDeathPose, width / 2, height / 2 - 120, 100, 130);
+  drawImageFitCenter(imgDeathPose, width / 2, height / 2 - 108, 126, 162);
   fill(255, 0, 0, 150);
   textAlign(CENTER);
   textSize(45);
@@ -2822,7 +3170,7 @@ function drawWinScreen() {
   const centerY = height / 2;
   const winTitle = "MISSION " + currentMission + " ACCOMPLISHED!";
 
-  drawImageFitCenter(imgCelebratoryPose, width / 2, centerY - 70, 80, 110);
+  drawImageFitCenter(imgCelebratoryPose, width / 2, centerY - 84, 80, 110);
   fill(60, 180, 100);
   textSize(45);
   textAlign(CENTER);
@@ -2878,6 +3226,42 @@ function drawWinScreen() {
 // =====================
 function drawStartScreen() {
   background(10, 20, 50);
+
+  if (startShowFinaleMessageFade) {
+    startUiFadeAlpha = min(
+      255,
+      startUiFadeAlpha + (255 * deltaTime) / START_UI_FADE_IN_MS,
+    );
+
+    const finaleTextAlpha = max(0, 255 - startUiFadeAlpha);
+    if (finaleTextAlpha <= 0) {
+      startShowFinaleMessageFade = false;
+      startUiFadeInActive = true;
+      startUiFadeAlpha = 0;
+    } else {
+      fill(230, finaleTextAlpha);
+      textAlign(CENTER, CENTER);
+      textSize(22);
+      text(FINAL_MISSION_MESSAGE, width / 2, 490);
+    }
+  }
+
+  if (startUiFadeInActive) {
+    startUiFadeAlpha = min(
+      255,
+      startUiFadeAlpha + (255 * deltaTime) / START_UI_FADE_IN_MS,
+    );
+    if (startUiFadeAlpha >= 255) {
+      startUiFadeInActive = false;
+      startUiFadeAlpha = 255;
+    }
+  }
+  let startUiAlpha = 255;
+  if (startShowFinaleMessageFade) {
+    startUiAlpha = 0;
+  } else if (startUiFadeInActive) {
+    startUiAlpha = startUiFadeAlpha;
+  }
 
   // Draw the Mars scenery in the background for atmosphere.
   fill(255);
@@ -3063,7 +3447,7 @@ function drawStartScreen() {
   }
 
   // Title at the top
-  fill(255);
+  fill(255, startUiAlpha);
   textAlign(CENTER);
   textSize(45);
   text("THE UNLUCKY ASTRONAUT", width / 2, 100);
@@ -3076,14 +3460,17 @@ function drawStartScreen() {
   const tutorialX = width / 2 - buttonW - gap / 2;
   const startX = width / 2 + gap / 2;
 
-  fill(60, 180, 100);
+  fill(60, 180, 100, startUiAlpha);
   noStroke();
   rect(startX, buttonY, buttonW, buttonH, 12);
-  fill(70, 120, 210);
+  fill(70, 120, 210, startUiAlpha);
   rect(tutorialX, buttonY, buttonW, buttonH, 12);
 
   // Subtle hover effect
+  const startUiInteractive = startUiAlpha >= 250;
+
   if (
+    startUiInteractive &&
     mouseX > startX &&
     mouseX < startX + buttonW &&
     mouseY > buttonY &&
@@ -3093,6 +3480,7 @@ function drawStartScreen() {
     rect(startX, buttonY, buttonW, buttonH, 12);
   }
   if (
+    startUiInteractive &&
     mouseX > tutorialX &&
     mouseX < tutorialX + buttonW &&
     mouseY > buttonY &&
@@ -3102,7 +3490,7 @@ function drawStartScreen() {
     rect(tutorialX, buttonY, buttonW, buttonH, 12);
   }
 
-  fill(255);
+  fill(255, startUiAlpha);
   textAlign(CENTER, CENTER);
   textSize(20);
   text("START", startX + buttonW / 2, buttonY + buttonH / 2 + 1);
@@ -3130,6 +3518,105 @@ function drawStartRocket(cx, cy, size) {
   }
 
   image(imgRocket2, cx, cy, w, h);
+}
+
+function enterFinaleScreen() {
+  gameState = "finale";
+  gameplayFrozen = false;
+  clearMissionObjects();
+  gameSpeed = 5;
+  stopMusic();
+  finaleRocketX = -START_ROCKET_SIZE;
+  finaleRocketArrived = false;
+  finaleMessageStartMs = 0;
+  finaleMessageTypedCompleteMs = 0;
+  playedFinalMCCue = false;
+  finaleStarsFadeAlpha = 0;
+  finaleStarsFadedIn = false;
+  finaleMusicStarted = false;
+}
+
+function beginHomeFadeInFromFinale() {
+  gameState = "start";
+  showTutorialMessage = false;
+  tutorialMessageStep = 1;
+  rocketBaseYDisplay = 300;
+  startUiFadeAlpha = 0;
+  startUiFadeInActive = false;
+  startShowFinaleMessageFade = true;
+  currentMission = 1;
+}
+
+function drawFinaleScreen() {
+  background(10, 20, 50);
+
+  if (!finaleMusicStarted) {
+    playBackgroundTrack(bgMusic, true);
+    finaleMusicStarted = true;
+  }
+
+  if (!finaleStarsFadedIn) {
+    finaleStarsFadeAlpha = min(
+      255,
+      finaleStarsFadeAlpha + (255 * deltaTime) / FINALE_STARS_FADE_IN_MS,
+    );
+    if (finaleStarsFadeAlpha >= 255) {
+      finaleStarsFadeAlpha = 255;
+      finaleStarsFadedIn = true;
+    }
+  }
+
+  fill(255, finaleStarsFadeAlpha);
+  noStroke();
+  for (let s of stars) {
+    s.x -= gameSpeed * 0.9;
+    if (s.x < 0) s.x += width;
+    circle(s.x, s.y, 2);
+  }
+
+  const targetRocketX = width / 2;
+  const rocketTravelSpeed = 6.2;
+  const hoverOffsetY = sin(frameCount * 0.03) * 8;
+  const rocketY = 300 + hoverOffsetY;
+
+  if (finaleStarsFadedIn && !finaleRocketArrived) {
+    finaleRocketX = min(finaleRocketX + rocketTravelSpeed, targetRocketX);
+    if (finaleRocketX >= targetRocketX) {
+      finaleRocketArrived = true;
+      finaleMessageStartMs = millis();
+      if (!playedFinalMCCue) {
+        sfxFinalMC();
+        playedFinalMCCue = true;
+      }
+    }
+  }
+
+  if (finaleStarsFadedIn) {
+    drawStartRocket(finaleRocketX, rocketY, START_ROCKET_SIZE);
+  }
+
+  if (finaleRocketArrived) {
+    const elapsedMs = millis() - finaleMessageStartMs;
+    let charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
+    charsVisible = constrain(charsVisible, 0, FINAL_MISSION_MESSAGE.length);
+
+    fill(230);
+    textAlign(CENTER, CENTER);
+    textSize(22);
+    text(FINAL_MISSION_MESSAGE.substring(0, charsVisible), width / 2, 490);
+
+    if (charsVisible >= FINAL_MISSION_MESSAGE.length) {
+      if (finaleMessageTypedCompleteMs === 0) {
+        finaleMessageTypedCompleteMs = millis();
+      }
+      if (
+        millis() - finaleMessageTypedCompleteMs >=
+        FINALE_HOLD_BEFORE_HOME_FADE_MS
+      ) {
+        beginHomeFadeInFromFinale();
+      }
+    }
+  }
 }
 
 function drawPausedScreen() {
@@ -3216,10 +3703,10 @@ function startMissionLevel(level, freezeOnStart = false) {
   obstacleTimer = 0;
   obstacleInterval = 120;
   obstaclesPerWave = 1;
-  nextObstacleIncreaseAt = 400;
+  nextObstacleIncreaseAt = level === 3 ? 300 : 400;
 
   airSupply = 100;
-  startingDistance = level === 3 ? 2000 : level === 2 ? 1750 : 1500;
+  startingDistance = level === 3 ? 1750 : level === 2 ? 1750 : 1500;
   distance = startingDistance;
   distanceBarDisplay = 0;
   lowAirWarningPlayed = false;
@@ -3231,6 +3718,16 @@ function startMissionLevel(level, freezeOnStart = false) {
   alienProjectiles = [];
   airBubbles = [];
   level2AirBubblesSpawned = 0;
+  level2CloudTimerMs = 0;
+  level3MiddleCrystalTimerMs = 0;
+  level3LastMiddleCrystalBand = -1;
+  lastStardustType = null;
+  stardustSpawnCount = 0;
+  stardustWhooshCueCount = 0;
+  level3PinkStardustSpawned = 0;
+  nextStardustSourceId = 1;
+  triggeredStardustSourceIds.clear();
+  shieldBlinkUntilMs = 0;
   blinkFramesLeft = 0;
   hitCooldownFrames = 0;
 
@@ -3269,6 +3766,17 @@ function startMissionLevel(level, freezeOnStart = false) {
   level3EntryWalkTargetX = 0;
   level3EntryJumpTargetX = 0;
   level3EntryBaseY = 0;
+  startUiFadeAlpha = 255;
+  startUiFadeInActive = false;
+  startShowFinaleMessageFade = false;
+  finaleRocketX = 0;
+  finaleRocketArrived = false;
+  finaleMessageStartMs = 0;
+  finaleMessageTypedCompleteMs = 0;
+  playedFinalMCCue = false;
+  finaleStarsFadeAlpha = 255;
+  finaleStarsFadedIn = true;
+  finaleMusicStarted = false;
 
   if (level2IntroActive) {
     frozenAstronautBaseY = astronautY;
@@ -3366,6 +3874,16 @@ function resetGameToStart() {
   alienProjectiles = [];
   airBubbles = [];
   level2AirBubblesSpawned = 0;
+  level2CloudTimerMs = 0;
+  level3MiddleCrystalTimerMs = 0;
+  level3LastMiddleCrystalBand = -1;
+  lastStardustType = null;
+  stardustSpawnCount = 0;
+  stardustWhooshCueCount = 0;
+  level3PinkStardustSpawned = 0;
+  nextStardustSourceId = 1;
+  triggeredStardustSourceIds.clear();
+  shieldBlinkUntilMs = 0;
   blinkFramesLeft = 0;
   hitCooldownFrames = 0;
 
@@ -3423,6 +3941,17 @@ function resetGameToStart() {
   level3EntryWalkTargetX = 0;
   level3EntryJumpTargetX = 0;
   level3EntryBaseY = 0;
+  startUiFadeAlpha = 255;
+  startUiFadeInActive = false;
+  startShowFinaleMessageFade = false;
+  finaleRocketX = 0;
+  finaleRocketArrived = false;
+  finaleMessageStartMs = 0;
+  finaleMessageTypedCompleteMs = 0;
+  playedFinalMCCue = false;
+  finaleStarsFadeAlpha = 255;
+  finaleStarsFadedIn = true;
+  finaleMusicStarted = false;
   screenFadeAlpha = 0;
   launchRocketX = 0;
   launchRocketY = 300;
@@ -3441,6 +3970,10 @@ function keyPressed() {
   userStartAudio();
 
   let k = key.toLowerCase();
+
+  if (keyCode === 32 && level3TrackpadCheckReady()) {
+    level3TrackpadPressed = true;
+  }
 
   if (k === "r" && gameState !== "start") {
     startMissionLevel(currentMission, false);
@@ -3514,6 +4047,12 @@ function keyPressed() {
   }
 }
 
+function keyReleased() {
+  if (keyCode === 32 && level3TrackpadCheckReady() && level3TrackpadPressed) {
+    level3TrackpadReleased = true;
+  }
+}
+
 // =====================
 // MOUSE CLICK — Menu buttons
 // =====================
@@ -3522,10 +4061,6 @@ function mousePressed() {
   userStartAudio();
 
   if (level2IntroActive && currentMission === 3 && gameState === "playing") {
-    if (level3TrackpadCheckReady()) {
-      level3TrackpadPressed = true;
-    }
-
     const level3IntroMessage =
       level2IntroStep === 1
         ? LEVEL3_WELCOME_MESSAGE
@@ -4073,6 +4608,10 @@ function mousePressed() {
   }
 
   if (gameState === "start") {
+    if (startUiFadeInActive || startShowFinaleMessageFade) {
+      return;
+    }
+
     if (showTutorialMessage) {
       const elapsedMs = millis() - tutorialMessageStartMs;
       const charsVisible = floor(elapsedMs / TUTORIAL_TYPE_MS_PER_CHAR);
@@ -4175,24 +4714,51 @@ function mousePressed() {
   }
 }
 
-function mouseReleased() {
-  if (level3TrackpadCheckReady() && level3TrackpadPressed) {
-    level3TrackpadReleased = true;
-  }
-}
+function mouseReleased() {}
 
 // =====================
 // Stardust
 // =====================
 function spawnStardust() {
-  let t =
+  if (currentMission === 1 && stardustSpawnCount >= 4) return;
+
+  const stardustOptions =
     currentMission === 3
-      ? random(["slow", "spin", "shieldFailure", "thrusterFailure"])
+      ? ["slow", "spin", "shieldFailure", "thrusterFailure"]
       : currentMission >= 2
-        ? random(["slow", "spin", "shieldFailure"])
-        : random(["slow", "spin"]);
+        ? ["slow", "spin", "shieldFailure"]
+        : ["slow", "spin"];
+  const availableOptions = stardustOptions.filter(
+    (type) => type !== lastStardustType,
+  );
+  let selectionPool =
+    availableOptions.length > 0 ? availableOptions : stardustOptions;
+
+  if (currentMission === 3) {
+    const LEVEL3_TOTAL_STARDUST = 8;
+    const MIN_LEVEL3_PINK_STARDUST = 2;
+    const remainingSlotsIncludingThis =
+      LEVEL3_TOTAL_STARDUST - stardustSpawnCount;
+    const pinkNeeded = max(
+      0,
+      MIN_LEVEL3_PINK_STARDUST - level3PinkStardustSpawned,
+    );
+
+    if (pinkNeeded >= remainingSlotsIncludingThis) {
+      // Force pink when remaining slots must all be pink to satisfy the minimum.
+      selectionPool = ["thrusterFailure"];
+    }
+  }
+
+  const t = random(selectionPool);
+  lastStardustType = t;
+  stardustSpawnCount++;
+  if (currentMission === 3 && t === "thrusterFailure") {
+    level3PinkStardustSpawned++;
+  }
   let yPos = random(60, 420); // can appear at any flight height
   stardustParticles.push({
+    sourceId: nextStardustSourceId++,
     x: width + 24,
     y: yPos,
     baseY: yPos, // used for floating sine animation
@@ -4202,17 +4768,100 @@ function spawnStardust() {
   });
 }
 
-function drawSpikyShape(x, y, outerR, innerR, numSpikes) {
+function drawSpikyShape(x, y, outerR, innerR, numSpikes, wobble = 0) {
   beginShape();
   for (let i = 0; i < numSpikes * 2; i++) {
     let angle = (PI / numSpikes) * i - HALF_PI;
     let r = i % 2 === 0 ? outerR : innerR;
+    if (wobble !== 0) {
+      const offset = sin(angle * 3 + x * 0.021 + y * 0.017) * wobble;
+      r += offset;
+    }
     vertex(x + cos(angle) * r, y + sin(angle) * r);
   }
   endShape(CLOSE);
 }
 
+function circleOverlapsAstronaut(x, y, radius, astronautBounds) {
+  const closestX = constrain(
+    x,
+    astronautBounds.x,
+    astronautBounds.x + astronautBounds.w,
+  );
+  const closestY = constrain(
+    y,
+    astronautBounds.y,
+    astronautBounds.y + astronautBounds.h,
+  );
+  const dx = x - closestX;
+  const dy = y - closestY;
+  return dx * dx + dy * dy < radius * radius;
+}
+
+function triggerStardustEffect(effectType, playSound = true) {
+  activeEffect = effectType;
+
+  if (activeEffect === "spin") {
+    statusText = "ORIENTATION LOST";
+    if (playSound) sfxBoostUp();
+  } else if (activeEffect === "slow") {
+    statusText = "REDUCED MOBILITY";
+    if (playSound) sfxSlowDown();
+  } else if (activeEffect === "thrusterFailure") {
+    statusText = "THRUSTER FAILURE";
+    level3ThrusterSwitchStartMs = millis();
+    if (playSound) {
+      sfxL3MC8();
+      sfxThrustersDown();
+    }
+  } else if (activeEffect === "shieldFailure") {
+    statusText = "SHIELD FAILURE";
+    shieldBlinkUntilMs = millis() + SHIELD_BLINK_DURATION_MS;
+    if (playSound) sfxShieldDown();
+  }
+
+  if (activeEffect === "spin") spinAngle = 0;
+  activeEffectStartMs = millis();
+}
+
 function drawStardust() {
+  const astronautBounds = getAstronautBounds();
+  const dustLifetimeMs = 1500;
+
+  for (let i = stardustDustParticles.length - 1; i >= 0; i--) {
+    const dust = stardustDustParticles[i];
+
+    if (!gameplayFrozen) {
+      dust.ageMs += deltaTime;
+      if (dust.ageMs >= dustLifetimeMs) {
+        stardustDustParticles.splice(i, 1);
+        continue;
+      }
+    }
+
+    noStroke();
+    fill(dust.r, dust.g, dust.b, dust.alpha);
+    circle(dust.x, dust.y, dust.size);
+
+    if (!gameplayFrozen) {
+      dust.x += dust.vx * 1.25;
+      dust.y += dust.vy * 1.25;
+
+      if (
+        !triggeredStardustSourceIds.has(dust.sourceId) &&
+        circleOverlapsAstronaut(
+          dust.x,
+          dust.y,
+          dust.size * 0.5,
+          astronautBounds,
+        )
+      ) {
+        triggeredStardustSourceIds.add(dust.sourceId);
+        triggerStardustEffect(dust.type, true);
+      }
+    }
+  }
+
   if (gameplayFrozen) {
     for (let d of stardustParticles) {
       let r, g, b;
@@ -4235,20 +4884,27 @@ function drawStardust() {
       }
 
       noFill();
-      stroke(r, g, b, 28);
-      strokeWeight(d.radius * 1.4);
-      drawSpikyShape(d.x, d.y, d.radius * 3.6, d.radius * 0.42, 27);
-      stroke(r, g, b, 55);
-      strokeWeight(d.radius * 0.7);
-      drawSpikyShape(d.x, d.y, d.radius * 2.4, d.radius * 4.75, 27);
-
-      stroke(r, g, b, 90);
-      strokeWeight(d.radius * 0.35);
-      drawSpikyShape(d.x, d.y, d.radius * 1.5, d.radius * 2.5, 27);
+      stroke(r, g, b, 70);
+      strokeWeight(d.radius * 0.55);
+      drawSpikyShape(
+        d.x,
+        d.y,
+        d.radius * 1.45,
+        d.radius * 0.78,
+        9,
+        d.radius * 0.08,
+      );
 
       noStroke();
       fill(r, g, b, 210);
-      drawSpikyShape(d.x, d.y, d.radius, d.radius * 0.42, 27);
+      drawSpikyShape(
+        d.x,
+        d.y,
+        d.radius * 0.9,
+        d.radius * 0.48,
+        9,
+        d.radius * 0.05,
+      );
     }
     return;
   }
@@ -4256,9 +4912,8 @@ function drawStardust() {
   for (let i = stardustParticles.length - 1; i >= 0; i--) {
     let d = stardustParticles[i];
 
-    // Float up and down with a slow sine wave
-    d.y = d.baseY + sin(frameCount * 0.035 + d.floatPhase) * 16;
-    d.x -= gameSpeed * 0.75; // slightly slower than obstacles for readability
+    d.y = d.baseY;
+    d.x -= gameSpeed * 1.85;
 
     // Remove once it scrolls off screen
     if (d.x < -40) {
@@ -4266,8 +4921,6 @@ function drawStardust() {
       continue;
     }
 
-    // --- Glow layers (3 concentric transparent rings) ---
-    // Red = slow effect   Yellow = spin effect
     let r, g, b;
     if (d.type === "slow") {
       r = 255;
@@ -4287,52 +4940,60 @@ function drawStardust() {
       b = 30; // golden yellow
     }
 
+    if (stardustDustParticles.length < STARDUST_DUST_MAX_PARTICLES) {
+      const dustBurstCount = 2;
+      for (
+        let dustIndex = 0;
+        dustIndex < dustBurstCount &&
+        stardustDustParticles.length < STARDUST_DUST_MAX_PARTICLES;
+        dustIndex++
+      ) {
+        stardustDustParticles.push({
+          sourceId: d.sourceId,
+          type: d.type,
+          x: d.x + random(d.radius * 0.05, d.radius * 1.35),
+          y: d.y + random(-d.radius * 0.45, d.radius * 0.45),
+          vx: random(-0.78, 0.78),
+          vy: random(-4.0, 4.0),
+          size: random(3.1, 5.6),
+          alpha: random(105, 155),
+          ageMs: 0,
+          r,
+          g,
+          b,
+        });
+      }
+    }
+
     noFill();
-    // Outermost ring — very faint
-    stroke(r, g, b, 28);
-    strokeWeight(d.radius * 1.4);
-    drawSpikyShape(d.x, d.y, d.radius * 1.8, d.radius * 0.42, 17);
+    stroke(r, g, b, 70);
+    strokeWeight(d.radius * 0.55);
+    drawSpikyShape(
+      d.x,
+      d.y,
+      d.radius * 1.45,
+      d.radius * 0.78,
+      9,
+      d.radius * 0.08,
+    );
 
-    // Mid ring
-    stroke(r, g, b, 55);
-    strokeWeight(d.radius * 0.7);
-    drawSpikyShape(d.x, d.y, d.radius * 1.3, d.radius * 0.75, 17);
-
-    // Inner ring
-    stroke(r, g, b, 90);
-    strokeWeight(d.radius * 0.35);
-    drawSpikyShape(d.x, d.y, d.radius * 0.75, d.radius * 0.5, 17);
-
-    // Solid core
     noStroke();
     fill(r, g, b, 210);
-    drawSpikyShape(d.x, d.y, d.radius * 0.42, d.radius * 0.32, 17);
+    drawSpikyShape(
+      d.x,
+      d.y,
+      d.radius * 0.9,
+      d.radius * 0.48,
+      9,
+      d.radius * 0.05,
+    );
 
-    // --- Collision: circle vs astronaut rect ---
-    // Find the closest point on the astronaut's bounding box to the stardust centre
-    let closestX = constrain(d.x, astronautX, astronautX + 50);
-    let closestY = constrain(d.y, astronautY, astronautY + 80);
-    let dx = d.x - closestX;
-    let dy = d.y - closestY;
-    let distSq = dx * dx + dy * dy;
-
-    if (distSq < d.radius * d.radius) {
-      activeEffect = d.type;
-      if (activeEffect === "spin") {
-        statusText = "ORIENTATION LOST";
-      } else if (activeEffect === "slow") {
-        statusText = "REDUCED MOBILITY";
-      } else if (activeEffect === "thrusterFailure") {
-        statusText = "THRUSTER FAILURE";
-        level3ThrusterSwitchStartMs = millis();
-        sfxL3MC8();
-      } else if (activeEffect === "shieldFailure") {
-        statusText = "SHIELD FAILURE";
-      }
-      if (activeEffect === "spin") spinAngle = 0;
-      activeEffectStartMs = millis();
-      sfxBoostUp();
-      stardustParticles.splice(i, 1);
+    if (
+      !triggeredStardustSourceIds.has(d.sourceId) &&
+      circleOverlapsAstronaut(d.x, d.y, d.radius, astronautBounds)
+    ) {
+      triggeredStardustSourceIds.add(d.sourceId);
+      triggerStardustEffect(d.type, true);
     }
   }
 }
@@ -4383,9 +5044,11 @@ function drawEffectHUD() {
 }
 
 function spawnAirPulse() {
+  const astronautCenter = getAstronautCenter();
+
   airPulses.push({
     x: astronautX, // start at astronaut position
-    y: astronautY + 40, // vertically centered on the astronaut
+    y: astronautCenter.y,
     speedX: random(1.5, 3), // drifts leftward
     alpha: 180,
     size: random(8, 16),
