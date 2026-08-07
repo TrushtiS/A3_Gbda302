@@ -13,6 +13,45 @@ body {
   min-height: 100vh;
   overflow: hidden;
   background: rgb(6, 12, 30);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+#p5_loading,
+.p5_loading,
+#p5_loading span,
+.p5_loading span {
+  color: rgba(255, 255, 255, 0.7);
+  font-family: inherit;
+}
+
+#p5_loading,
+.p5_loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+}
+
+#p5_loading span,
+.p5_loading span {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0ch;
+  animation: p5LoadingType 1.6s steps(10, end) forwards;
+}
+
+@keyframes p5LoadingType {
+  0%,
+  10% {
+    width: 0ch;
+  }
+
+  60%,
+  100% {
+    width: 10ch;
+  }
 }
 
 canvas {
