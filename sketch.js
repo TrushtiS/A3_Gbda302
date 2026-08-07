@@ -371,7 +371,7 @@ function preload() {
   mc15Sound = loadSound("assets/sounds/MC15.mp3");
   mc16Sound = loadSound("assets/sounds/MC16.mp3");
   mc17Sound = loadSound("assets/sounds/MC_lose.mp3");
-  mc18Sound = loadSound("assets/sounds/W1MC.mp3");
+  mc18Sound = loadSound("assets/sounds/MC18.mp3");
   l2mc1Sound = loadSound("assets/sounds/L2MC1.mp3");
   l2mc2Sound = loadSound("assets/sounds/L2MC2.mp3");
   l2mc3Sound = loadSound("assets/sounds/L2MC3.mp3");
