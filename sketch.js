@@ -20,6 +20,8 @@ let baseRevealX = null;
 let baseRevealStarted = false;
 let removedFinalTwoObstacles = false;
 
+let missionsCompleted = 0; // tracks highest mission beaten
+
 let airSupply = 100;
 let statusText = "STABLE";
 let distance = 1500;
@@ -1786,6 +1788,12 @@ function draw() {
 
   if (gameState === "win") {
     drawWinScreen();
+    if (cheatPanelVisible) drawCheatPanel();
+    return;
+  }
+
+  if (gameState === "levelSelect") {
+    drawLevelSelectScreen();
     if (cheatPanelVisible) drawCheatPanel();
     return;
   }
@@ -3577,10 +3585,10 @@ function drawWinScreen() {
   textSize(22);
   textAlign(CENTER, CENTER);
   text(
-    "Next Mission",
+    currentMission >= 2 ? "Next Mission" : "Continue",  // same label, no change needed
     nextMissionButtonX + nextMissionButtonW / 2,
     nextMissionButtonY + nextMissionButtonH / 2 + 1,
-  );
+  );  
 
   textSize(24);
   fill(255, 255, 255, 175);
@@ -4363,7 +4371,11 @@ function keyPressed() {
   }
 
   if (k === "r" && gameState !== "start") {
-    startMissionLevel(currentMission, false);
+    if (gameState === "lose" && missionsCompleted >= 1) {
+      gameState = "levelSelect";
+    } else {
+      startMissionLevel(currentMission, false);
+    }
     return;
   }
 
@@ -4649,16 +4661,10 @@ function mousePressed() {
       mouseY > nextMissionButtonY &&
       mouseY < nextMissionButtonY + nextMissionButtonH
     ) {
-      if (currentMission === 1) {
-        startMissionLevel(2, true);
-      } else if (currentMission === 2) {
-        startMissionLevel(3, true);
-      } else {
-        startMissionLevel(3, false);
-      }
-      return;
+      // Track progress, then go to level select
+      missionsCompleted = max(missionsCompleted, currentMission);
+      gameState = "levelSelect";
     }
-
     return;
   }
 
@@ -4996,6 +5002,32 @@ function mousePressed() {
     return;
   }
 
+  if (gameState === "levelSelect") {
+    const cardW = 280;
+    const cardH = 330;
+    const cardGap = 55;
+    const totalW = cardW * 3 + cardGap * 2;
+    const startX = width / 2 - totalW / 2;
+    const cardY = 155;
+
+    const levels = [1, 2, 3];
+    for (let i = 0; i < levels.length; i++) {
+      const level = levels[i];
+      const cx = startX + i * (cardW + cardGap);
+      const unlocked = level <= missionsCompleted + 1;
+
+      if (
+        unlocked &&
+        mouseX > cx && mouseX < cx + cardW &&
+        mouseY > cardY && mouseY < cardY + cardH
+      ) {
+        startMissionLevel(level, level === 1 ? false : true);
+        return;
+      }
+    }
+    return;
+  }
+
   if (gameState === "start") {
     if (startUiFadeInActive || startShowFinaleMessageFade) {
       return;
@@ -5101,6 +5133,177 @@ function mousePressed() {
       return;
     }
   }
+}
+
+function drawLevelSelectScreen() {
+  background(10, 20, 50);
+
+  // Stars
+  fill(255);
+  noStroke();
+  for (let s of stars) {
+    circle(s.x, s.y, 2);
+  }
+
+  // Title
+  fill(255);
+  textAlign(CENTER);
+  textSize(14);
+  text("MISSION SELECT", width / 2, 80);
+  textSize(36);
+  text("Choose your destination", width / 2, 125);
+
+  // Card layout: 3 cards centered
+  const cardW = 260;
+  const cardH = 220;
+  const cardGap = 30;
+  const totalW = cardW * 3 + cardGap * 2;
+  const startX = width / 2 - totalW / 2;
+  const cardY = 175;
+
+  const missions = [
+    {
+      label: "MISSION 1",
+      name: "Mars",
+      desc: "Rocks & stardust.\nAvoid collisions,\nwatch your oxygen.",
+      level: 1,
+      accentR: 180, accentG: 80, accentB: 50,
+    },
+    {
+      label: "MISSION 2",
+      name: "Jupiter",
+      desc: "Alien life detected.\nUse your shield,\ncollect air pockets.",
+      level: 2,
+      accentR: 60, accentG: 160, accentB: 120,
+    },
+    {
+      label: "MISSION 3",
+      name: "Saturn",
+      desc: "Crystal terrain.\nBackup thrusters,\ndebris shield.",
+      level: 3,
+      accentR: 100, accentG: 90, accentB: 200,
+    },
+  ];
+
+  for (let i = 0; i < missions.length; i++) {
+    const m = missions[i];
+    const cx = startX + i * (cardW + cardGap);
+    const unlocked = m.level <= missionsCompleted + 1;
+    const completed = m.level <= missionsCompleted;
+
+    // Card background
+    noStroke();
+    if (unlocked) {
+      fill(m.accentR * 0.12, m.accentG * 0.12, m.accentB * 0.18);
+    } else {
+      fill(20, 22, 28);
+    }
+    rect(cx, cardY, cardW, cardH, 12);
+
+    // Card border
+    noFill();
+    if (unlocked) {
+      stroke(m.accentR * 0.55, m.accentG * 0.55, m.accentB * 0.55);
+    } else {
+      stroke(45, 48, 58);
+    }
+    strokeWeight(1);
+    rect(cx, cardY, cardW, cardH, 12);
+
+    // Hover highlight
+    if (
+      unlocked &&
+      mouseX > cx && mouseX < cx + cardW &&
+      mouseY > cardY && mouseY < cardY + cardH
+    ) {
+      noStroke();
+      fill(255, 255, 255, 12);
+      rect(cx, cardY, cardW, cardH, 12);
+    }
+
+    // Planet circle
+    noStroke();
+    if (unlocked) {
+      fill(m.accentR, m.accentG * 0.6, m.accentB * 0.4);
+    } else {
+      fill(40, 42, 52);
+    }
+    circle(cx + cardW / 2, cardY + 55, 56);
+
+    // Lock icon on locked cards
+    if (!unlocked) {
+      fill(80);
+      textAlign(CENTER, CENTER);
+      textSize(20);
+      text("🔒", cx + cardW / 2, cardY + 55);
+    }
+
+    // Mission label
+    textAlign(CENTER);
+    textSize(11);
+    if (unlocked) {
+      fill(m.accentR * 0.7 + 60, m.accentG * 0.7 + 60, m.accentB * 0.7 + 60);
+    } else {
+      fill(70);
+    }
+    text(m.label, cx + cardW / 2, cardY + 100);
+
+    // Planet name
+    textSize(22);
+    fill(unlocked ? 235 : 60);
+    text(m.name, cx + cardW / 2, cardY + 128);
+
+    // Description
+    textSize(13);
+    fill(unlocked ? 140 : 55);
+    text(m.desc, cx + cardW / 2, cardY + 175);
+
+    // Badge / button at bottom of card
+    const badgeW = 110;
+    const badgeH = 32;
+    const badgeX = cx + cardW / 2 - badgeW / 2;
+    const badgeY = cardY + cardH + 22;
+
+    noStroke();
+    if (completed) {
+      fill(30, 100, 60);
+      rect(badgeX, badgeY, badgeW, badgeH, 8);
+      fill(80, 220, 130);
+      textSize(14);
+      textAlign(CENTER, CENTER);
+      text("✓  Complete", badgeX + badgeW / 2, badgeY + badgeH / 2);
+    } else if (unlocked) {
+      fill(50, 100, 200);
+      rect(badgeX, badgeY, badgeW, badgeH, 8);
+      fill(255);
+      textSize(14);
+      textAlign(CENTER, CENTER);
+      text("Play", badgeX + badgeW / 2, badgeY + badgeH / 2);
+    } else {
+      fill(30, 32, 42);
+      rect(badgeX, badgeY, badgeW, badgeH, 8);
+      fill(65);
+      textSize(14);
+      textAlign(CENTER, CENTER);
+      text("Locked", badgeX + badgeW / 2, badgeY + badgeH / 2);
+    }
+  }
+
+  // Footer hint
+  fill(70, 90, 120);
+  textAlign(CENTER);
+  textSize(14);
+  const hint = missionsCompleted === 0
+    ? "Complete Mission 1 to unlock Jupiter"
+    : missionsCompleted === 1
+    ? "Complete Mission 2 to unlock Saturn"
+    : "All missions unlocked — good luck, Astronaut!";
+  text(hint, width / 2, cardY + cardH + 80);
+
+  // Home link
+  fill(60, 80, 110);
+  textSize(13);
+  text("Press H to return to home screen", width / 2, height - 30);
 }
 
 function mouseReleased() {}
