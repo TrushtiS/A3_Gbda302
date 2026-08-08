@@ -8,27 +8,56 @@
 
 Travel through the solar system and explore the cosmos. But hurry—your spacesuit has a leak, and your oxygen is running out. Dodge obstacles that drain your air, avoid the mysterious stardust, and reach the base before it’s too late!
 
-**Gameplay Mechanics**
+**Basic Gameplay Mechanics**
 
-- The astronaut automatically moves forward.
-- Your position on the X-axis remains fixed.
-- You control movement on the Y-axis only.
-- Air supply constantly decreases over time.
-- Hitting an obstacle reduces your remaining air supply.
-- Collecting stardust triggers a negative effect on the player for the rest of the level.
-- Reach the base before your oxygen runs out to complete the mission.
+- The astronaut automatically moves forward
+- Player’s position on the X-axis remains fixed
+- Player controls movement on the Y-axis only
+- ir supply constantly decreases over time
+- Hitting an obstacle reduces player’s air supply even more
+- Collecting stardust triggers a challenging effect on the player
+- Reach the base before the oxygen runs out to complete the mission
 
-**Player Experience**
+**Additional Gameplay Mechanics in Level 1**
 
-Players experience a constant sense of urgency as their air supply steadily drains, creating pressure to keep moving while carefully navigating obstacles. The simple controls allow them to quickly enter a state of flow, but unpredictable stardust effects force them to adapt their strategy and remain alert. Moments of relief after successfully avoiding hazards are contrasted with the frustration and uncertainty of suddenly becoming slowed or disoriented by the stardust. As the level progresses and the number of obstacles increases, players become more immersed in the astronaut's struggle, in turn fostering empathy for the unpredictable and uncontrollable challenges that people living with MCS can experience.
+- Environment: Mars
+- Keyboard input: ‘w’ to fly up, ‘s’ to fly down
+- Obstacles: floating lava rocks
+- Game speed: 5
+- Distance to target: 1500m
+- Types of stardust: yellow (causes spinning), red (makes player slow down)
 
-## Design Rationale
+**Additional Gameplay Mechanics in Level 2**
 
-Level 1 is designed so players can quickly understand the game through clear visual cues and gradual learning. Before gameplay begins, Mission Control introduces the controls and core mechanics one instruction at a time, teaching players how to fly, avoid hazards, and monitor their air supply, progress, and suit status. During gameplay, the astronaut remains fixed on the left side of the screen and always faces right, naturally indicating the direction of travel. Obstacles move toward the player, encouraging them to dodge the incoming hazards, while the Air Supply meter and Distance to Target display provide consistent feedback about progress and urgency.
+- Environment: Jupiter
+- New keyboard input: ‘d’ to block projectiles
+- Obstacles: toxic clouds, aliens throwing target-locked rocks
+- Game speed: 5.5
+- Distance to target: 1750m
+- New collectible: air bubble
+- New type of stardust: orange (causes shield failure)
 
-GameFlow principles are supported by introducing mechanics progressively. Level 1 on Mars contains only two stardust effects—slowed movement and spinning—allowing players to adapt without becoming overwhelmed. The increasing quantity of the obstacles gradually raises the challenge, and the immediate feedback from collisions, such as sound effects and blinking animations helps players understand the consequences of their actions and adjust their strategy. When the astronaut collides with stardust, the escaping air bubbles from the leaky suit and the status bar change to match the colour of the stardust, providing immediate visual feedback that a status effect has been applied.
+**Additional Gameplay Mechanics in Level 3**
 
-The game integrates the experience of Multiple Chemical Sensitivity (MCS) through the stardust mechanic. Each produces an unpredictable effect when it enters the astronaut's damaged suit, reflecting how environmental triggers can cause unexpected symptoms. In Level 1, the slowed movement represents fatigue, and the spinning represents dizziness. These effects persist for the remainder of the level, encouraging players to adapt to changing conditions, similarly to how individuals living with MCS must adapt to their symptoms, which can last for hours.
+- Environment: Saturn
+- New keyboard input: ‘space bar’ to fly up during primary thruster failure
+- Obstacles: crystals, falling crystal debris
+- Game speed: 6
+- Distance to target: 2000m
+- New type of stardust: pink (causes primary thruster failure)
+
+**Intended Player Experience**
+
+Players are intended to become fully immersed in the game right from the start through simple, step-by-step instructions from Mission Control, allowing them to become comfortable with the mechanics and controls, which gradually increase in complexity across each level. This said, players are intended to feel increasingly challenged as they travel across the different planets, requiring them to continuously adapt to unpredictable obstacles and stardust effects. The game aims to create a sense of urgency and vulnerability, with the intent to reflect how MCS can affect everyday movement and decision-making.
+
+**MCS Parallels**
+
+Each stardust effect represents a different symptom or experience associated with MCS:
+
+- Red stardust = Fatigue: Slows the astronaut down, representing the exhaustion and reduced energy that can accompany MCS
+- Yellow stardust = Dizziness: Makes the astronaut spin, representing the disorientation and dizziness that can occur with MCS
+- Orange stardust = Feeling invisible: Causes the astronaut’s shield to fail, leaving them unable to protect themselves from incoming projectiles. This represents the vulnerability and lack of empathy someone with MCS may experience
+- Pink stardust = Brain fog: Causes the astronaut’s primary thrusters to fail, forcing the player to use an alternative control to move. This represents how brain fog can interfere with a person’s ability to think, respond, and function normally
 
 ## Setup and Interaction Instructions
 
@@ -40,25 +69,46 @@ To run the sketch locally, open index.html in Google Chrome using Live Server.
 
 Avoid obstacles and stardust, and reach your base before your oxygen runs out!
 
+**Win Condition**
+
+Reach the base before the air supply reaches zero.
+
+**Lose Condition**
+
+The air supply reaches zero before reaching the base.
+
 **Controls**
 
 Movement:
 
-- Up Arrow = Move Up
-- Down Arrow = Move Down (while airborne)
+- w = Move Up
+- s = Move Down
+- Space bar = Fly up (level 3)
+
+Protection:
+
+- d = activate shield (levels 2 & 3)
 
 Menu Controls:
 
 - Mouse Click = Advance through mission instructions
 - Mouse Click = Start mission / Continue mission / Restart mission
 
+Cheat Panel Controls:
+
+- c: open the cheat panel
+- 1, 2, 3; go to that level
+- j: jump to the end of current level
+- h: go to home page
+- m: go to mission accomplished screen
+- o: go to game over screen
+
 HUD Information:
 
-- Air Supply: displayed in the top-left corner, shows remaining oxygen
-- Warning from Mission Control: activates when oxygen becomes critically low
-- Distance to Target: displayed across the bottom of the screen, indicates how far you are from reaching the base
-- Win Condition: reach the base before your air supply reaches zero
-- Lose Condition: your air supply reaches zero before reaching the base
+- Air Supply: displayed in the top-left corner as a progress bar showing remaining oxygen through colour-coded states
+- Distance to Target: displayed across the bottom of the screen as a progress bar indicating how far player is from reaching the base
+- Status: displayed in the top-right corner as colour-coded index, showing player’s state based on the stardust that was last hit
+- Mission control messages: briefly displayed as text across the middle of the screen to serve as additional affordances when air is critically low, when the player must switch to backup thrusters, when the player runs out of air, and when the player reaches the base in time
 
 Opening the Chrome Console:
 
@@ -66,6 +116,20 @@ Opening the Chrome Console:
 - Mac: Press Cmd + Option + J
 
 The console will display any errors generated by the sketch
+
+## Iteration Notes
+
+**Post-Playtesting**
+
+- Increasing difficulty in level 2 & 3: the distance to the base were increased to 1750m in level 2 and 2000m in level 3, stationary obstacles were increased in abundance, and the game speed was changed to 6 in level 2 and 7 in level 3
+- Debugging: obstacles were stopped from appearing in the wrong level, hit tests were improved to ensure air supply depleted properly, and obstacles were stopped from disappearing sporadically at the end of every level
+- Stardust: the stardust mechanic was expanded into a moving projectile with a trail of dust, making it almost entirely unavoidable
+
+**Post-Showcase**
+
+- Balancing out difficulty: game speeds were changed to 5, 5.5, and 6, stardust trails were reduced, and the level 3 falling crystal mechanic was fine-tuned
+- ‘R’ key debugging: obstacles were stopped from appearing haphazardly when the restart key was pressed
+- Lose animation: a small animation was added of the astronaut falling whenever air is fully depleted
 
 ## Assets
 
@@ -101,58 +165,270 @@ The console will display any errors generated by the sketch
 | assets/image/jupitersmallcloud.png [8]           | CraftPix Freebies, Free Clouds Pixel Art Asset Pack - CraftPix.net                                                            |
 | assets/image/jupitermediumcloud.png [8]          | CraftPix Freebies, Free Clouds Pixel Art Asset Pack - CraftPix.net                                                            |
 | assets/image/jupiterbigcloud.png [8]             | CraftPix Freebies, Free Clouds Pixel Art Asset Pack - CraftPix.net                                                            |
-| assets/sounds/background_music.mp3 [9]           | Chloe Hajjar, Background Music - soundtrap.com                                                                                |
-| assets/sounds/boost_up_sound_effect.mp3 [10]     | Chloe Hajjar, Boost Up Sound Effect - soundtrap.com                                                                           |
-| assets/sounds/hit_obstacle_sound_effect.mp3 [11] | Chloe Hajjar, Hit Obstacle Sound Effect - soundtrap.com                                                                       |
-| assets/sounds/MC1.mp3 [12]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC2.mp3 [13]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC3.mp3 [14]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC4.mp3 [15]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC5.mp3 [16]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC6.mp3 [17]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC7.mp3 [18]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC8.mp3 [19]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC9.mp3 [20]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC10.mp3 [21]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC11.mp3 [22]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC12.mp3 [23]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC13.mp3 [24]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC14.mp3 [25]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC15.mp3 [26]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC16.mp3 [27]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MCwarning.mp3 [28]                 | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC17.mp3 [29]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
-| assets/sounds/MC18.mp3 [30]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/image/astronaut_backup.png [9]            | Catalyststuff, Cute astronaut floating in space cartoon vector - magnific.com                                                 |
+| assets/image/astronaut_lose.png [10]             | Catalyststuff, Astronaut floating in space cartoon vector - magnific.com                                                      |
+| assets/image/astronaut_win.png [11]              | Catalyststuff, Cute astronaut sleeping cartoon vector - magnific.com                                                          |
+| assets/image/astronaut.png [12]                  | Catalyststuff, Cute astronaut dancing cartoon vector - magnific.com                                                           |
+| assets/image/cloud_1.png [13]                    | VectorStock, Cumulus cloud royalty free vector image. - vectorstock.com                                                       |
+| assets/image/cloud_2.png [14]                    | VectorStock, Clear sky with single cloud royalty free vector image - vectorstock.com                                          |
+| assets/image/alien.png [15]                      | Freepik, Alien isolated on transparent background. - stock.adobe.com                                                          |
+| assets/image/rock.png [16]                       | Freepik, Imposing large rock vector — detailed natural design for geology and outdoor landscapes - stock.adobe.com            |
+| assets/image/Crystals_wall.png [17]              | Freepik, Set of vector purple crystals white background - stock.adobe.com                                                     |
+| assets/image/small_rock_2.png [17]               | Freepik, Set of vector purple crystals white background - stock.adobe.com                                                     |
+| assets/image/small_rock.png [17]                 | Freepik, Set of vector purple crystals white background - stock.adobe.com                                                     |
+| assets/sounds/background_music.mp3 [18]          | Chloe Hajjar, Background Music - soundtrap.com                                                                                |
+| assets/sounds/boost_up_sound_effect.mp3 [19]     | Chloe Hajjar, Boost Up Sound Effect - soundtrap.com                                                                           |
+| assets/sounds/hit_obstacle_sound_effect.mp3 [20] | Chloe Hajjar, Hit Obstacle Sound Effect - soundtrap.com                                                                       |
+| assets/sounds/background_music_Jupiter.mp3 [21]  | SolarFLEX, Space Ambient - pixabay.com                                                                                        |
+| assets/sounds/background_music_Saturn.mp3 [22]   | Playstarz_music, Space Ambient - pixabay.com                                                                                  |
+| assets/sounds/boost_up_sound_effect.mp3 [23]     | Freesound_community, Lose Funny Retro Game - pixabay.com                                                                      |
+| assets/sounds/sound_effect_bubble.mp3 [24]       | cartoon_music, UI - bubble pop & ding - pixabay.com                                                                           |
+| assets/sounds/stardust woosh.mp3 [25]            | StereogenicStudio, Swish Swoosh Woosh - pixabay.com                                                                           |
+| assets/sounds/slow_down.mp3 [26]                 | Freesound_community, Power Down - pixabay.com                                                                                 |
+| assets/sounds/shield_down.wav [27]               | Freesound_community, power-down-02 - pixabay.com                                                                              |
+| assets/sounds/thrusters_down.wav [28]            | Mixkit, Synthetic sci fi wobble - mixkit.co                                                                                   |
+| assets/sounds/bump.mp3 [29]                      | Freesound_community, bump 7 - pixabay.com                                                                                     |
+| assets/sounds/MC1.mp3 [30]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC2.mp3 [31]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC3.mp3 [32]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC4.mp3 [33]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC5.mp3 [34]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC6.mp3 [35]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC7.mp3 [36]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC8.mp3 [37]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC9.mp3 [38]                       | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC10.mp3 [39]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC11.mp3 [40]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC12.mp3 [41]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC13.mp3 [42]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC14.mp3 [43]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC15.mp3 [44]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC16.mp3 [45]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MCwarning.mp3 [46]                 | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/MC_lose.mp3 [47]                   | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/W1MC.mp3 [48]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L2MC1.mp3 [49]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L2MC2.mp3 [50]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L2MC3.mp3 [51]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L2MC4.mp3 [52]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L2MC5.mp3 [53]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L2MC6.mp3 [54]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L2MC7.mp3 [55]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L3MC1.mp3 [56]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L3MC2.mp3 [57]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L3MC3.mp3 [58]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L3MC4.mp3 [59]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L3MC5.mp3 [60]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L3MC6.mp3 [61]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L3MC7.mp3 [62]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/L3MC8.mp3 [63]                     | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/W2MC.mp3 [64]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/W3MC.mp3 [65]                      | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
+| assets/sounds/finalMC.mp3 [66]                   | ElevenLabs, Houston 1: Text-to-Speech Voice Synthesis - elevenlabs.io                                                         |
 
 ## References
 
-[1] iStock. 2017. Rocket Launch. iStock.com Retrieved from https://www.istockphoto.com/vector/rocket-launch-vector-illustration-isolated-on-white-gm876037616-244535205
-[2] Easy-Peasy.AI. 2025. "Astronaut Character Sprite Sheet for Game Development." AI Image Generator. Easy-Peasy.AI. Retrieved from https://easy-peasy.ai/ai-image-generator/images/game-sprite-sheet-of-0cf43306-a424-4746-8c8b-05278d8568df
-[3] Pikepicture. 2025. "Game Assets for Creating Various Volcanic Rock Platforms in Cartoon Style with Lava." Dreamstime. Retrieved from https://www.dreamstime.com/game-assets-creating-various-volcanic-rock-platforms-cartoon-style-lava-providing-elements-computer-games-featuring-hot-magma-image445502988
-[4] Yulia Ryabokon. Mars Station Icon Cartoon. vecteezy.com Retrieved from https://www.vecteezy.com/vector-art/14296415-mars-station-icon-cartoon-vector-space-base
-[5] PNGFind. n.d. "Magic Orb Sprite Transparent PNG." Transparent orb sprite image. PNGFind. Retrieved from https://www.pngfind.com/mpng/TRRmwwi_orbs-png-magic-orb-sprite-transparent-png/
-[6] CraftPix.net. 2022. "Free Crystals Pixel Art Asset Pack." PNG Transparent and PSD Photoshop game assets. CraftPix Freebies. Retrieved from https://craftpix.net/freebies/free-crystals-pixel-art-asset-pack/
-[7] myteamart. 2024. "Animation Stages of Volcano Erupt and Explode with Flowing Lava and Smoke Cloud on Sandy Island. Cartoon Vector Set of Process Steps of Volcanic Eruption." Shutterstock. Retrieved from https://www.shutterstock.com/image-vector/animation-stages-volcano-erupt-explode-flowing-2517974243
-[8] CraftPix Freebies. 2023. "Free Clouds Pixel Art Asset Pack." PNG Transparent and PSD Photoshop game assets. CraftPix.net. Retrieved from https://craftpix.net/freebies/free-clouds-pixel-art-asset-pack/
-[9] Chloe Hajjar. 2026. Background Music. Soundtrap.com.
-[10] Chloe Hajjar. 2026. Boost Up Sound Effect. Soundtrap.com.
-[11] Chloe Hajjar. 2026. Hit Obstacle Sound Effect. Soundtrap.com.
-[12] ElevenLabs. 2026. "Astronaut, this is Mission Control." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[13] ElevenLabs. 2026. "Your trajectory to Mars looks good, but we have some bad news." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[14] ElevenLabs. 2026. "We've detected a leak in your suit. This means you'll be running out of air much faster." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[15] ElevenLabs. 2026. "Don't worry, we'll further guide you after touchdown." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[16] ElevenLabs. 2026. "Astronaut, you are clear for landing!" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[17] ElevenLabs. 2026. "Great touchdown, Astronaut! Clear to commence post-landing checklist?" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[18] ElevenLabs. 2026. "Air supply display?" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[19] ElevenLabs. 2026. "Navigation display?" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[20] ElevenLabs. 2026. "Status display?" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[21] ElevenLabs. 2026. "Checklist complete. Clear to check thruster control?" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[22] ElevenLabs. 2026. "Press the up arrow key to thrust up and the down arrow key to thrust down" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[23] ElevenLabs. 2026. "Thruster check complete. A few final reminders, listen carefully, Astronaut." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[24] ElevenLabs. 2026. "Avoid collisions with obstacles. They will deplete your air even faster." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[25] ElevenLabs. 2026. "Watch out for the floating stardust. Its effects are incredibly unpredictable." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[26] ElevenLabs. 2026. "Above all, reach the base before your oxygen runs out!" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[27] ElevenLabs. 2026. "Good luck out there, Astronaut. Mission Control over and out." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[28] ElevenLabs. 2026. "Warning! Air level low!" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[29] ElevenLabs. 2026. "So close!" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
-[30] ElevenLabs. 2026. "Just in time, Astronaut!" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[1] iStock. 2017. Rocket Launch. iStock.com Retrieved from
+https://www.istockphoto.com/vector/rocket-launch-vector-illustration-isolated-o
+n-white-gm876037616-244535205
+[2] Easy-Peasy.AI. 2025. "Astronaut Character Sprite Sheet for Game
+Development." AI Image Generator. Easy-Peasy.AI. Retrieved from
+https://easy-peasy.ai/ai-image-generator/images/game-sprite-sheet-of-0cf433
+06-a424-4746-8c8b-05278d8568df
+[3] Pikepicture. 2025. "Game Assets for Creating Various Volcanic Rock
+Platforms in Cartoon Style with Lava.” Dreamstime. Retrieved from
+https://www.dreamstime.com/game-assets-creating-various-volcanic-rock-plat
+forms-cartoon-style-lava-providing-elements-computer-games-featuring-hot-m
+agma-image445502988
+[4] Yulia Ryabokon. Mars Station Icon Cartoon. vecteezy.com Retrieved from
+https://www.vecteezy.com/vector-art/14296415-mars-station-icon-cartoon-vect
+or-space-base  
+[5] PNGFind. n.d. "Magic Orb Sprite Transparent PNG." Transparent orb sprite
+image. PNGFind. Retrieved from
+https://www.pngfind.com/mpng/TRRmwwi_orbs-png-magic-orb-sprite-transpar
+ent-png/
+[6] CraftPix.net. 2022. "Free Crystals Pixel Art Asset Pack." PNG Transparent
+and PSD Photoshop game assets. CraftPix Freebies. Retrieved from
+https://craftpix.net/freebies/free-crystals-pixel-art-asset-pack/
+[7] myteamart. 2024. "Animation Stages of Volcano Erupt and Explode with
+Flowing Lava and Smoke Cloud on Sandy Island. Cartoon Vector Set of
+Process Steps of Volcanic Eruption." Shutterstock. Retrieved from
+https://www.shutterstock.com/image-vector/animation-stages-volcano-erupt-e
+Xplode-flowing-2517974243
+[8] CraftPix Freebies. 2023. "Free Clouds Pixel Art Asset Pack." PNG
+Transparent and PSD Photoshop game assets. CraftPix.net. Retrieved from
+https://craftpix.net/freebies/free-clouds-pixel-art-asset-pack/
+[9] catalyststuff. Cute astronaut floating in space cartoon vector. Retrieved from
+https://www.magnific.com/premium-vector/cute-astronaut-floating-space-cartoon-vector-icon-illustration-science-technology-isolated-flat_182912968.htm#from_element=cross_selling__vector
+[10] catalyststuff. Astronaut floating in space cartoon vector. Retrieved from
+https://www.magnific.com/free-vector/astronaut-floating-space-cartoon-vector-icon-illustration-space-technology-icon-concept-isolated-premium-vector-flat-cartoon-style_20057107.htm#fromView=keyword&page=1&position=0&uuid=3f351e2a-1f80-4a3f-91d3-b6c90f353103&track=ais_test_b&query=Astronaut+floating
+[11] catalyststuff. Cute astronaut sleeping cartoon vector. Retrieved from
+https://www.magnific.com/free-vector/cute-astronaut-sleeping-cartoon-vector-i
+con-illustration-science-technology-icon-concept-isolated_64809279.htm#fro
+m_element=cross_selling**vector
+[12] catalyststuff. Cute astronaut dancing cartoon vector. Retrieved from
+https://www.magnific.com/free-vector/cute-astronaut-dancing-cartoon-vector-i
+con-illustration-science-technology-icon-concept-isolated_67586384.htm#fro
+m_element=cross_selling**vector
+[12] catalyststuff. Cute astronaut dancing cartoon vector. Retrieved from
+https://www.magnific.com/free-vector/cute-astronaut-dancing-cartoon-vector-i
+con-illustration-science-technology-icon-concept-isolated_67586384.htm#fro
+m_element=cross_selling**vector
+[12] catalyststuff. Cute astronaut dancing cartoon vector. Retrieved from
+https://www.magnific.com/free-vector/cute-astronaut-dancing-cartoon-vector-i
+con-illustration-science-technology-icon-concept-isolated_67586384.htm#fro
+m_element=cross_selling**vector
+[13] VectorStock. 2023. Cumulus cloud royalty free vector image. VectorStock.
+Retrieved from
+https://cdn3.vectorstock.com/i/1000x1000/03/12/cumulus-cloud-vector-47920312.jpg
+[14] VectorStock. 2023. Clear sky with single cloud royalty free vector image.
+VectorStock. Retrieved from
+https://cdn5.vectorstock.com/i/1000x1000/02/94/clear-sky-with-single-cloud-vector-47920294.jpg
+[15] Freepik. 2024. Alien isolated on transparent background. Adobe Stock.
+Retrieved from
+https://img.magnific.com/premium-vector/alien-isolated-transparent-background_889056-101090.jpg?w=2000
+[16] Freepik. 2025. Imposing large rock vector — detailed natural design for
+geology and outdoor landscapes. Adobe Stock. Retrieved from
+https://img.magnific.com/premium-vector/imposing-large-rock-vector-detailed-
+natural-design-geology-outdoor-landscapes_579306-18500.jpg?w=1380
+[17] Freepik. 2019. Set of vector purple crystals white background. Adobe Stock.
+Retrieved from
+https://c8.alamy.com/comp/2S4D7CJ/set-of-vector-purple-crystals-white-back
+Ground-collection-of-bright-stone-illustration-set-of-vector-purple-crystals-whit
+e-background-2S4D7CJ.jpg
+[18] Chloe Hajjar. 2026. Background Music. Soundtrap.com.
+[19] Chloe Hajjar. 2026. Boost Up Sound Effect. Soundtrap.com
+[20] Chloe Hajjar. 2026. Hit Obstacle Sound Effect. Soundtrap.com.
+[21] SolarFLEX. 2026. Space Ambient. Pixabay.com. Retrieved from
+https://pixabay.com/music/ambient-space-ambient-569588/
+[22] playstarz_music. 2025. Space Ambient. Pixabay.com. Retrieved from
+https://pixabay.com/music/ambient-space-ambient-435262/
+[23] freesound_community. 2026. Lose Funny Retro Game. Pixabay.com.
+Retrieved from https://pixabay.com/sound-effects/film-special-effects-080047-lose-funny-retro-video-game-80925/
+[24] cartoon_music. 2026. UI - bubble pop & ding. Pixabay.com. Retrieved from
+https://pixabay.com/sound-effects/technology-ui-bubble-pop-amp-ding-512964/
+[25] StereogenicStudio. 2025. Swish Swoosh Woosh. Pixabay.com. Retrieved
+from
+https://pixabay.com/sound-effects/film-special-effects-swish-swoosh-woosh-sf
+x-36-357175/
+[26] freesound_community. 2023. Power Down. Pixabay.com. Retrieved from
+https://pixabay.com/sound-effects/film-special-effects-power-down-7103/  
+[27] freesound_community. 2023. power-down-02. Pixabay.com. Retrieved from
+https://pixabay.com/sound-effects/film-special-effects-power-down-02-82200/
+[28] Mixkit. Synthetic sci fi wobble. mixkit.co. Retrieved from
+https://mixkit.co/free-sound-effects/sci-fi/?page=2
+[29] freesound_community. 2023. bump 7. Pixabay.com. Retrieved from
+https://pixabay.com/sound-effects/musical-bump-7-92964/
+[30] ElevenLabs. 2026. "Astronaut, this is Mission Control." Houston 1:
+Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[31] ElevenLabs. 2026. "Your trajectory to Mars looks good, but we have some
+bad news.” Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc.
+Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[32] ElevenLabs. 2026. "We’ve detected a leak in your suit. This means you’ll be
+running out of air much faster." Houston 1: Text-to-Speech Voice Synthesis.
+ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[33] ElevenLabs. 2026. "Don’t worry, we’ll further guide you after touchdown."
+Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io
+[34] ElevenLabs. 2026. "Astronaut, you are clear for landing!" Houston 1:
+Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[35] ElevenLabs. 2026. "Great touchdown, Astronaut! Clear to commence
+post-landing checklist?" Houston 1: Text-to-Speech Voice Synthesis.
+ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[36] ElevenLabs. 2026. "Air supply display?" Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[37] ElevenLabs. 2026. "Progress display?" Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[38] ElevenLabs. 2026. "Status display?" Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[39] ElevenLabs. 2026. "Checklist complete. Clear to check thruster control?"
+Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[40] ElevenLabs. 2026. "Press the W key to thrust up and the S key to thrust
+down" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved
+from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[41] ElevenLabs. 2026. "Thruster check complete. A few final reminders, listen
+carefully, Astronaut." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs
+Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[42] ElevenLabs. 2026. "Avoid collisions with obstacles. They will deplete your air
+even faster." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc.
+Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[43] ElevenLabs. 2026. "Watch out for the trails of stardust. Their effects are
+incredibly unpredictable." Houston 1: Text-to-Speech Voice Synthesis.
+ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[44] ElevenLabs. 2026. "Above all, reach the base before your oxygen runs out!"
+Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[45] ElevenLabs. 2026. "Good luck out there, Astronaut. Mission Control over and
+out." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved
+from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[46] ElevenLabs. 2026. "Warning! Air level low!" Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[47] ElevenLabs. 2026. "So close!" Houston 1: Text-to-Speech Voice Synthesis.
+ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[48] ElevenLabs. 2026. "Just in time, Astronaut!" Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[49] ElevenLabs. 2026. "Welcome to Jupiter, Astronaut!" Houston 1:
+Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[50] ElevenLabs. 2026. "We’ve detected extraterrestrial life, but hostility is
+unknown" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc.
+Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[51] ElevenLabs. 2026. "Clear to check defense shield?" Houston 1:
+Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[52] ElevenLabs. 2026. "Press and hold the D key to activate shield." Houston 1:
+Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[53] ElevenLabs. 2026. "Defense shield check complete. Remember, this will only
+protect you against small projectiles." Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[54] ElevenLabs. 2026. "Collect the pockets of air, they will replenish the oxygen
+you lose from hitting toxic clouds." Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[55] ElevenLabs. 2026. "You are clear to start your mission, Astronaut!" Houston 1:
+Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[56] ElevenLabs. 2026. "Great job, Astronaut! You’ve made it to Saturn." Houston
+1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[57] ElevenLabs. 2026. "This is an incredibly crystal-dense planet, so navigate
+carefully." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc.
+Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[58] ElevenLabs. 2026. "In the event of primary thruster failure, use your backup
+thrusters." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc.
+Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[59] ElevenLabs. 2026. "Clear to check backup thrusters?" Houston 1:
+Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[60] ElevenLabs. 2026. "To thrust up, press down on the spacebar. To freefall, let
+go." Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc. Retrieved
+from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[61] ElevenLabs. 2026. "Backup thruster check complete! Finally, in case of falling
+crystal debris, use your defense shield." Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[62] ElevenLabs. 2026. "Good luck, Astronaut!" Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[63] ElevenLabs. 2026. "Switch to backup thrusters!" Houston 1: Text-to-Speech
+Voice Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[64] ElevenLabs. 2026. "Nice work, Astronaut!" Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[65] ElevenLabs. 2026. "Perfect timing!" Houston 1: Text-to-Speech Voice
+Synthesis. ElevenLabs Inc. Retrieved from
+https://elevenlabs.io/app/speech-synthesis/text-to-speech.
+[66] ElevenLabs. 2026. "Great job on your missions, Astronaut! We’ll see you back
+on Earth!" Houston 1: Text-to-Speech Voice Synthesis. ElevenLabs Inc.
+Retrieved from https://elevenlabs.io/app/speech-synthesis/text-to-speech.
